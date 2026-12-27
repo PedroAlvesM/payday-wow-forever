@@ -4,13 +4,14 @@ local V = {}
 ns.Veredito = V
 
 V.ROTULO = {
+  equipar  = { "EQUIPAR", 0.85, 0.55, 1.00 },
   anunciar = { "ANUNCIAR", 0.35, 0.85, 0.35 },
   guardar  = { "GUARDAR", 0.40, 0.70, 1.00 },
   vender   = { "PODE VENDER", 1.00, 0.82, 0.30 },
   scan     = { "FALTA ESCANEAR", 0.70, 0.70, 0.70 },
   nada     = { "NÃO TEM VENDA", 0.70, 0.70, 0.70 },
 }
-V.ORDEM = { anunciar = 1, guardar = 2, vender = 3, scan = 4, nada = 5 }
+V.ORDEM = { equipar = 0, anunciar = 1, guardar = 2, vender = 3, scan = 4, nada = 5 }
 
 -- Ganho mínimo sobre o vendedor para valer a ida ao leilão: 10 cobres por nível.
 function V.GanhoMinimo(nivel) return nivel * 10 end
@@ -36,6 +37,11 @@ function V.Decidir(d)
 
   if d.classe == 12 then return { codigo = "guardar", motivo = "Item de missão." } end
   if uso == "ferramenta" then return { codigo = "guardar", motivo = "Ferramenta que seu personagem usa." } end
+  if d.melhora then
+    local vale = ValeAnunciar(total)
+    return { codigo = "equipar", anunciar = vale and total or nil, melhora = d.melhora,
+      motivo = ns.Equipamento.Frase(d.melhora) .. (vale and " Mas também vale anunciar: depois de equipar, não dá mais." or "") }
+  end
   if uso == "receita" then
     return { codigo = "guardar", motivo = "Receita de " .. prof .. ". Se você já aprendeu, pode vender." }
   end
@@ -83,6 +89,7 @@ function V.Avaliar(itemID, info, vinculado, total)
     total = total, leilao = leilao, aVenda = aVenda, versoes = versoes and info.equipavel,
     nivel = UnitLevel("player"), reserva = ns.db.opcoes.reserva, temScan = quando ~= nil,
     uso = ns.Profissoes.Uso(itemID, info),
+    melhora = info.equipavel and ns.Equipamento.Comparar(itemID, info.link, info) or nil,
   }
   local r = V.Decidir(d)
   r.leilao, r.aVenda, r.quando, r.vendedor, r.versoes = leilao, aVenda, quando, info.vendedor, d.versoes

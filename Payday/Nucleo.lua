@@ -1,6 +1,6 @@
 -- Payday: base comum (dados salvos, eventos, dinheiro, mensagens).
 local ADDON, ns = ...
-ns.VERSAO = "0.2.0"
+ns.VERSAO = "0.5.1"
 
 -- Eventos: ns.Ouvir("EVENTO", funcao)
 local quadro = CreateFrame("Frame")
@@ -17,7 +17,7 @@ quadro:SetScript("OnEvent", function(_, evento, ...)
 end)
 
 -- Dados salvos. O jogo só grava em disco ao sair ou no /reload.
-local PADRAO = { abrirNoLeilao = true, reserva = 40, duracao = 2, aviso = "auto" }
+local PADRAO = { abrirNoLeilao = true, reserva = 40, duracao = 2, aviso = "auto", teto = 50 }
 
 ns.Ouvir("ADDON_LOADED", function(nome)
   if nome ~= ADDON then return end
@@ -30,8 +30,10 @@ ns.Ouvir("ADDON_LOADED", function(nome)
     if ns.db.opcoes[k] == nil then ns.db.opcoes[k] = v end
   end
   ns.db.diario = ns.db.diario or {}
+  ns.db.vendedor = ns.db.vendedor or {}
   ns.char.receitas = ns.char.receitas or {}
   ns.char.travados = ns.char.travados or {}
+  ns.char.vendas = ns.char.vendas or { itens = {}, vistas = {} }
   ns.Log("carregado " .. ns.VERSAO)
 end)
 
@@ -76,12 +78,14 @@ end
 
 -- Dados fixos de um item. Devolve nil enquanto o jogo ainda não carregou o item.
 function ns.InfoItem(item)
-  local nome, link, qualidade, _, nivelMin, _, _, pilha, _, icone, vendedor, classe, sub = C_Item.GetItemInfo(item)
+  local nome, link, qualidade, _, nivelMin, _, _, pilha, equipLoc, icone, vendedor, classe, sub = C_Item.GetItemInfo(item)
   if not nome then return nil end
+  -- O link recebido traz os bônus daquele item; o que o jogo devolve pode vir sem eles.
+  if type(item) == "string" and item:find("|H", 1, true) then link = item end
   return {
     nome = nome, link = link, qualidade = qualidade, nivelMin = nivelMin or 0, pilha = pilha,
     icone = icone, vendedor = vendedor or 0, classe = classe, sub = sub,
-    equipavel = classe == 2 or classe == 4,
+    equipavel = classe == 2 or classe == 4, equipLoc = equipLoc,
   }
 end
 

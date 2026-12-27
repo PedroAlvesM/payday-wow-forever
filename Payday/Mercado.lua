@@ -48,8 +48,10 @@ local function QuandoLivre(tipo, fn)
     espera[tipo] = fn
   end
 end
+M.QuandoLivre = QuandoLivre
+function M.SoltarVez(tipo) espera[tipo] = nil end
 ns.Ouvir("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
-  for _, tipo in ipairs({ "varredura", "consulta" }) do
+  for _, tipo in ipairs({ "compra", "varredura", "consulta", "achados", "ofertas" }) do
     local fn = espera[tipo]
     if fn then
       espera[tipo] = nil
@@ -90,10 +92,13 @@ local function Encerrar(completa, motivo)
   espera.varredura = nil
   local d = M.Dados()
   if completa then
+    ns.Vendas.AoEscanear(d, v)
+    ns.Ofertas.AoEscanear(d, v)
     d.preco, d.qtd, d.versoes, d.quando = v.preco, v.qtd, v.versoes, time()
     ns.Diga(("scan pronto: %d itens com preço, em %d s."):format(v.itens, GetTime() - v.inicio))
   else
     -- Interrompida: aproveita o que chegou, sem apagar os preços antigos.
+    d.completo = nil -- a quantidade ficou misturada: não serve para medir vendas
     for id, preco in pairs(v.preco) do
       d.preco[id], d.qtd[id], d.versoes[id] = preco, v.qtd[id], v.versoes[id]
     end
@@ -134,6 +139,12 @@ function M.Escanear()
     ns.Diga(("scan em andamento: %d itens até agora."):format(varredura.itens))
     return false
   end
+  if ns.Achados.Procurando() then
+    ns.Diga("espere a busca de achados terminar.")
+    return false
+  end
+  if ns.Ofertas.Comprando() then return false end
+  ns.Ofertas.Parar()
   local v = { preco = {}, qtd = {}, versoes = {}, itens = 0, paginas = 0, passo = 0, inicio = GetTime() }
   varredura = v
   ns.Diga("escaneando o leilão. Fique com a janela aberta até terminar.")
@@ -284,6 +295,8 @@ ns.Ouvir("AUCTION_HOUSE_CLOSED", function()
   if not M.aberto then return end -- o jogo costuma mandar este evento duas vezes
   M.aberto = false
   Encerrar(false, "a janela do leilão fechou")
+  ns.Achados.Parar()
+  ns.Ofertas.Fechou()
   M.CancelarConsulta()
   M.aoMudar("fechou")
 end)

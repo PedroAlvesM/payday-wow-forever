@@ -22,6 +22,9 @@ local PAINEL = {
   { "PADLSHOULDER", "LB", function() ns.Painel.Quantidade(-1) end },
   { "PADRSHOULDER", "RB", function() ns.Painel.Quantidade(1) end },
   { "PADLSTICK", "L3", function() ns.Painel.Alternar() end },
+  { "PADRSTICK", "R3", function() ns.Painel.TrocarModo("achados") end },
+  { "PADRTRIGGER", "RT", function() ns.Painel.TrocarModo("ofertas") end },
+  { "PADLTRIGGER", "LT", function() ns.Painel.TrocarModo("giro") end },
 }
 for _, t in ipairs(PAINEL) do
   local b = CreateFrame("Button", "PaydayControle" .. t[2], dono)
@@ -68,7 +71,7 @@ end)
 ns.Ouvir("PLAYER_REGEN_ENABLED", function() C.Atualizar() end)
 
 ---------------------------------------------------------------- dicas na tela
-local LETRA = { PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y", PADLSHOULDER = "LB", PADRSHOULDER = "RB", PADLSTICK = "L3" }
+local LETRA = { PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y", PADLSHOULDER = "LB", PADRSHOULDER = "RB", PADLSTICK = "L3", PADRSTICK = "R3", PADRTRIGGER = "RT", PADLTRIGGER = "LT" }
 local function Icone(tecla)
   local u = InputIconTextureSetUtility
   if u and u.GetNormalActiveInputIconButtonTexture then
@@ -78,11 +81,23 @@ local function Icone(tecla)
   return "|cffe5be5b" .. LETRA[tecla] .. "|r"
 end
 
-function C.Dicas(noLeilao)
+function C.Dicas(noLeilao, modo)
+  if modo == "giro" then
+    return table.concat({ Icone("PAD4") .. (ns.Vendas.minhas and " mercado" or " suas vendas"), Icone("PADRSHOULDER") .. " mudar a ordem",
+      Icone("PADLTRIGGER") .. " voltar", Icone("PAD2") .. " fechar" }, "   ") .. (noLeilao and "   " .. Icone("PAD3") .. " escanear" or "")
+  end
   if not noLeilao then return "Direcional: escolher    " .. Icone("PAD2") .. " fechar" end
+  if modo == "achados" then
+    return table.concat({ Icone("PAD1") .. " favoritar", Icone("PAD3") .. " procurar de novo", Icone("PADRSTICK") .. " voltar às vendas",
+      Icone("PAD2") .. " fechar" }, "   ") .. "\nDirecional: cima/baixo escolhe"
+  end
+  if modo == "ofertas" then
+    return table.concat({ Icone("PAD1") .. " comprar", Icone("PAD3") .. " escanear", Icone("PADLSHOULDER") .. Icone("PADRSHOULDER") .. " quantidade",
+      Icone("PADRTRIGGER") .. " voltar às vendas", Icone("PAD2") .. " cancelar" }, "   ") .. "\nDirecional: cima/baixo escolhe"
+  end
   return table.concat({
     Icone("PAD1") .. " anunciar", Icone("PAD3") .. " escanear", Icone("PAD4") .. " duração",
     Icone("PADLSHOULDER") .. Icone("PADRSHOULDER") .. " quantidade",
     Icone("PAD2") .. " voltar", Icone("PADLSTICK") .. " abre/fecha",
-  }, "   ") .. "\nDirecional: cima/baixo escolhe, esquerda/direita muda o preço"
+  }, "   ") .. "\nDirecional: cima/baixo escolhe, esquerda/direita muda o preço   " .. Icone("PADRSTICK") .. " achados   " .. Icone("PADRTRIGGER") .. " compras   " .. Icone("PADLTRIGGER") .. " vendidos"
 end

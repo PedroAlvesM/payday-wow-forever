@@ -50,6 +50,7 @@ function acoes.status()
   ns.Diga(("versão %s, jogo %s.%s (%s), controle %s/%s"):format(ns.VERSAO, versao, build, interface,
     ns.ModoControle() and "ligado" or "desligado", ns.Controle.Estado()))
   ns.Diga(("mercado %s: %d itens, %s"):format(ns.Mercado.Chave(), n, ns.Idade(d.quando)))
+  acoes.arvore()
   acoes.profissoes()
 end
 
@@ -65,6 +66,44 @@ function acoes.reserva(resto)
   ns.Diga(("guardo até %d de cada material das suas profissões."):format(ns.db.opcoes.reserva))
 end
 
+function acoes.achados() ns.Painel.TrocarModo("achados") end
+function acoes.oportunidades() ns.Painel.TrocarModo("ofertas") end
+acoes.ofertas = acoes.oportunidades
+function acoes.vendidos() ns.Painel.TrocarModo("giro") end
+
+-- /payday teto 30: achados custam no máximo 30% do seu dinheiro
+function acoes.teto(resto)
+  local n = tonumber(resto)
+  if n and n >= 1 and n <= 100 then ns.db.opcoes.teto = math.floor(n) end
+  ns.Diga(("cada achado custa até %d%% do seu dinheiro: %s agora."):format(ns.db.opcoes.teto, ns.Dinheiro(ns.Achados.Teto())))
+end
+
+-- /payday arvore 2 | arvore auto
+function acoes.arvore(resto)
+  local n = tonumber(resto)
+  if n == 1 or n == 2 or n == 3 then ns.char.arvore = n elseif resto == "auto" then ns.char.arvore = nil end
+  local pesos, qual, nome, como = ns.Equipamento.Perfil()
+  if not pesos then ns.Diga("ainda não conheço a sua classe.") return end
+  ns.Diga(("comparo equipamento para %s, árvore %d%s (%s)."):format(UnitClass("player"), qual, nome and " " .. nome or "", como))
+end
+
+-- Mostra o que o jogo informou do último item, para conferir com a caixinha dele.
+function acoes.comparar()
+  local a = ns.ultimo
+  if not a or not a.info.equipavel then ns.Diga("selecione um equipamento na bolsa primeiro.") return end
+  local pesos = ns.Equipamento.Perfil()
+  local pontos, st
+  if pesos then pontos, st = ns.Equipamento.Pontos(a.info.link, a.info.equipLoc, pesos) end
+  if not pontos then ns.Diga("o jogo ainda não informou os atributos deste item.") return end
+  local t = {}
+  for k, v in pairs(st) do t[#t + 1] = (_G[k] or k) .. " " .. (math.floor(v * 10 + 0.5) / 10) end
+  table.sort(t)
+  ns.Diga(("%s: %.1f pontos. Lido: %s. Pode usar: %s."):format(a.info.link, pontos, #t > 0 and table.concat(t, ", ") or "nada",
+    ns.Equipamento.PodeUsar(a.itemID, a.info) and "sim" or "não"))
+  local m = ns.Equipamento.Comparar(a.itemID, a.info.link, a.info)
+  ns.Diga(m and ns.Equipamento.Frase(m) or "Não é melhor que o seu.")
+end
+
 function acoes.travar() ns.Saque.Travar() end
 
 -- /payday aviso | aviso 10 (pratas) | aviso auto | aviso desligar
@@ -78,7 +117,7 @@ function acoes.aviso(resto)
 end
 
 function acoes.ajuda()
-  ns.Diga("/payday abre o painel. Também: escanear, item, anunciar, proximo, anterior, maispreco, menospreco, maisqtd, menosqtd, duracao, profissoes, status, auto, reserva 40, travar, aviso 10 (pratas), aviso auto, aviso desligar.")
+  ns.Diga("/payday abre o painel. Também: escanear, item, anunciar, proximo, anterior, maispreco, menospreco, maisqtd, menosqtd, duracao, profissoes, status, auto, reserva 40, travar, aviso 10 (pratas), aviso auto, aviso desligar, achados, oportunidades, vendidos, teto 50, comparar, arvore 1/2/3/auto.")
 end
 
 local function Executar(nome, resto)
@@ -101,5 +140,8 @@ _G.BINDING_NAME_PAYDAY_ESCANEAR = "Escanear o leilão"
 _G.BINDING_NAME_PAYDAY_ITEM = "Ver o veredito do item no chat"
 _G.BINDING_NAME_PAYDAY_PROXIMO = "Próximo item"
 _G.BINDING_NAME_PAYDAY_ANTERIOR = "Item anterior"
+_G.BINDING_NAME_PAYDAY_ACHADOS = "Achados no leilão"
+_G.BINDING_NAME_PAYDAY_OFERTAS = "Oportunidades de compra"
+_G.BINDING_NAME_PAYDAY_VENDIDOS = "O que mais vende"
 _G.BINDING_NAME_PAYDAY_TRAVAR = "Travar ou destravar o item"
 _G.BINDING_NAME_PAYDAY_ANUNCIAR = "Anunciar (apertar duas vezes)"

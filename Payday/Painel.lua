@@ -13,11 +13,13 @@ local armado      -- cópia da oferta depois do 1º aperto; o 2º aperto anuncia
 local postando    -- anúncio enviado, esperando a resposta do servidor
 local pendente    -- o jogo pediu confirmação extra (aviso de manutenção)
 local mensagem
+local modo = "vender" -- vender | achados | ofertas | giro (achados e ofertas só no leilão)
+function P.Modo() return modo end
 
 ---------------------------------------------------------------- janela
 local f = CreateFrame("Frame", "PaydayPainel", UIParent, "BackdropTemplate")
 P.quadro = f
-f:SetSize(560, 474)
+f:SetSize(560, 556)
 f:SetPoint("CENTER", 0, 20)
 f:SetFrameStrata("DIALOG")
 f:SetClampedToScreen(true)
@@ -27,7 +29,7 @@ f:RegisterForDrag("LeftButton")
 f:SetScript("OnDragStart", f.StartMoving)
 f:SetScript("OnDragStop", f.StopMovingOrSizing)
 f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-f:SetBackdropColor(0.06, 0.05, 0.04, 0.96)
+f:SetBackdropColor(0.06, 0.05, 0.04, 1)
 f:SetBackdropBorderColor(0.9, 0.75, 0.36, 0.8)
 f:Hide()
 
@@ -75,10 +77,11 @@ local ajuda = Texto(f, "GameFontHighlightSmall", "BOTTOMLEFT", 16, 40, 528)
 -- Botões para quem está no mouse; no controle aparecem as dicas no lugar.
 local botoes = {}
 for i, b in ipairs({ { "Anunciar", "Confirmar" }, { "Escanear", "Escanear" }, { "Preço -", "Preco", -1 }, { "Preço +", "Preco", 1 },
-  { "Qtd -", "Quantidade", -1 }, { "Qtd +", "Quantidade", 1 }, { "Duração", "Duracao" } }) do
+  { "Qtd -", "Quantidade", -1 }, { "Qtd +", "Quantidade", 1 }, { "Duração", "Duracao" }, { "Achados", "TrocarModo", "achados" }, { "Compras", "TrocarModo", "ofertas" }, { "Vendidos", "TrocarModo", "giro" } }) do
   local botao = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-  botao:SetSize(74, 24)
-  botao:SetPoint("BOTTOMLEFT", 14 + (i - 1) * 76, 10)
+  local tela = i - 8 -- os três últimos trocam de tela e ficam na linha de cima
+  botao:SetSize(tela >= 0 and 120 or 74, 24)
+  botao:SetPoint("BOTTOMLEFT", 12 + (tela >= 0 and tela * 124 or (i - 1) * 76), tela >= 0 and 36 or 10)
   botao:SetText(b[1])
   botao:SetScript("OnClick", function() P[b[2]](b[3]) end)
   botoes[i] = botao
@@ -88,10 +91,13 @@ end
 local function Escolhido() return lista[indice] end
 
 local function TextoDetalhe(g)
+  if modo == "achados" then return ns.Achados.Detalhe(g) end
+  if modo == "ofertas" then return ns.Ofertas.Detalhe(g) end
+  if modo == "giro" then return ns.Vendas.Detalhe(g) end
   local r = g.veredito
   local t = { g.link or g.info.nome, r.motivo }
   local vendedor = r.vendedor > 0 and ns.Dinheiro(r.vendedor) or "não compra"
-  if not ns.Mercado.aberto or r.codigo ~= "anunciar" then
+  if not ns.Mercado.aberto or not r.anunciar then
     t[#t + 1] = ("Leilão: %s   Vendedor: %s   Você tem: %d"):format(
       r.leilao and ns.Dinheiro(r.leilao) or "sem preço", vendedor, g.total)
     return table.concat(t, "\n")
@@ -117,8 +123,14 @@ end
 function P.Desenhar()
   if not f:IsShown() then return end
   local M, v = ns.Mercado, ns.Mercado.Varrendo()
-  titulo:SetText(M.aberto and "Payday: vale anunciar" or "Payday: sua bolsa")
-  if v then
+  titulo:SetText(modo == "giro" and ns.Vendas.Titulo() or modo == "achados" and "Payday: achados para você" or modo == "ofertas" and "Payday: oportunidades de compra" or M.aberto and "Payday: vale anunciar" or "Payday: sua bolsa")
+  if modo == "achados" then
+    idade:SetText(ns.Achados.Situacao())
+  elseif modo == "giro" then
+    idade:SetText(ns.Vendas.Situacao())
+  elseif modo == "ofertas" then
+    idade:SetText("seu ouro: " .. ns.Dinheiro(GetMoney()) .. "   " .. ns.Ofertas.Situacao())
+  elseif v then
     idade:SetText(("escaneando... %d itens"):format(v.itens))
   else
     idade:SetText("preços: " .. ns.Idade(M.Dados().quando))
@@ -132,21 +144,37 @@ function P.Desenhar()
     local g = lista[topo + i]
     l:SetShown(g ~= nil)
     if g then
-      local r = g.veredito
-      local rotulo = ns.Veredito.ROTULO[r.codigo]
+      local r = g.veredito or { leilao = g.preco or g.custo }
+      local rotulo = ns.Veredito.ROTULO[r.codigo or "equipar"]
       l.fundo:SetShown(topo + i == indice)
       l.icone:SetTexture(g.info.icone)
-      l.nome:SetText((g.link or g.info.nome) .. (g.total > 1 and " x" .. g.total or ""))
+      l.nome:SetText((g.link or g.info.nome) .. (modo == "ofertas" and g.qtd > 1 and " x" .. g.qtd or g.total > 1 and " x" .. g.total or ""))
       l.preco:SetText(r.leilao and ns.Dinheiro(r.leilao) or "sem preço")
-      l.rotulo:SetText(rotulo[1])
+      local m = g.melhora
+      l.rotulo:SetText(not m and rotulo[1] or not m.link and "ESPAÇO VAZIO" or m.pct and m.pct <= 200 and "+" .. m.pct .. "%" or "MUITO MELHOR")
       l.rotulo:SetTextColor(rotulo[2], rotulo[3], rotulo[4])
+      if modo == "giro" then
+        l.rotulo:SetText(g.rotulo)
+        l.rotulo:SetTextColor(0.9, 0.9, 0.9)
+      end
+      if modo == "ofertas" then
+        l.rotulo:SetText(ns.Ofertas.Rotulo(g))
+        l.rotulo:SetTextColor(unpack(ns.Ofertas.COR[g.confianca]))
+      end
     end
   end
 
   local g = Escolhido()
   vazio:SetShown(g == nil)
   if not g then
-    if not M.aberto then vazio:SetText("Nada na bolsa para avaliar.")
+    if modo == "achados" then
+      vazio:SetText(ns.Achados.Procurando() and "Procurando equipamento melhor que o seu. Leva até uns minutos."
+        or ns.Achados.mensagem or "Escaneie para procurar equipamento melhor que o seu.")
+    elseif modo == "giro" then vazio:SetText(ns.Vendas.Vazio())
+    elseif modo == "ofertas" then
+      vazio:SetText(ns.Ofertas.Ocupado() and "Procurando o que está barato e cabe no seu bolso. Leva até uns minutos."
+        or ns.Ofertas.mensagem or "Escaneie para procurar oportunidades de compra.")
+    elseif not M.aberto then vazio:SetText("Nada na bolsa para avaliar.")
     elseif not M.Dados().quando then vazio:SetText("Ainda não tenho os preços deste leilão. Escaneie para começar.")
     else vazio:SetText("Nada na bolsa vale a pena anunciar agora.") end
   end
@@ -157,16 +185,26 @@ function P.Desenhar()
   elseif postando then aviso:SetText("Enviando o anúncio...")
   elseif armado then
     aviso:SetText(("|cff60e060Confirmar: anunciar %dx por %s cada?|r Aperte de novo."):format(armado.qtd, ns.Dinheiro(armado.preco)))
-  else aviso:SetText(mensagem or "") end
+  else aviso:SetText(modo == "ofertas" and ns.Ofertas.Aviso() or mensagem or "") end
 
   local controle = ns.ModoControle()
-  for i, b in ipairs(botoes) do b:SetShown(not controle and (M.aberto)) end
-  ajuda:SetText(controle and ns.Controle.Dicas(M.aberto) or "")
+  for i, b in ipairs(botoes) do
+    b:SetShown(not controle and (M.aberto or i == 10 or (modo == "giro" and (i == 6 or i == 7))))
+  end
+  botoes[6]:SetText(modo == "giro" and "Ordem" or "Qtd +")
+  botoes[7]:SetText(modo ~= "giro" and "Duração" or ns.Vendas.minhas and "Mercado" or "Suas")
+  botoes[10]:SetText(modo == "giro" and "Vendas" or "Vendidos")
+  botoes[1]:SetText(modo == "achados" and "Favorito" or modo == "ofertas" and "Comprar" or "Anunciar")
+  botoes[2]:SetText(modo == "achados" and "Procurar" or "Escanear")
+  botoes[8]:SetText(modo == "achados" and "Vendas" or "Achados")
+  botoes[9]:SetText(modo == "ofertas" and "Vendas" or "Compras")
+  ajuda:SetText(controle and ns.Controle.Dicas(M.aberto, modo) or "")
 end
 
 ---------------------------------------------------------------- oferta
 local function Desarmar()
   armado, pendente = nil, nil
+  ns.Ofertas.Cancelar()
 end
 
 local function Local(g)
@@ -200,7 +238,7 @@ local function Preparar(g)
   Desarmar()
   oferta = nil
   ns.Mercado.CancelarConsulta()
-  if not g or not ns.Mercado.aberto or postando then return end
+  if not g or modo ~= "vender" or not ns.Mercado.aberto or postando then return end
   local loc = Local(g)
   if not loc then
     mensagem = "Este item está em uso. Tente de novo em instantes."
@@ -241,13 +279,37 @@ end
 ---------------------------------------------------------------- lista
 function P.Recarregar()
   if not ns.db then return end
+  if modo == "giro" then
+    local antes = Escolhido()
+    lista = ns.Vendas.Lista()
+    for i, g in ipairs(lista) do
+      if antes and g.chave == antes.chave then indice = i break end
+    end
+    P.Desenhar()
+    return
+  end
+  if modo == "ofertas" then
+    local antes = Escolhido()
+    lista = {}
+    for i, o in ipairs(ns.Ofertas.lista) do
+      lista[i] = o
+      if o == antes then indice = i end
+    end
+    P.Desenhar()
+    return
+  end
+  if modo == "achados" then
+    lista = ns.Achados.lista
+    P.Desenhar()
+    return
+  end
   local antes = Escolhido()
   local nova = {}
   for _, g in ipairs((ns.LerBolsa())) do
     g.veredito = ns.Veredito.Avaliar(g.itemID, g.info, g.vinculado, g.total)
     local entra = true
     if ns.Mercado.aberto then
-      entra = g.veredito.codigo == "anunciar" and g.bolsa
+      entra = g.veredito.anunciar and g.bolsa
         and C_AuctionHouse.IsSellItemValid(ItemLocation:CreateFromBagAndSlot(g.bolsa, g.espaco), false)
     end
     if entra then nova[#nova + 1] = g end
@@ -255,7 +317,8 @@ function P.Recarregar()
   local ordem = ns.Veredito.ORDEM
   table.sort(nova, function(a, b)
     local oa, ob = ordem[a.veredito.codigo], ordem[b.veredito.codigo]
-    if oa ~= ob then return oa < ob end
+    -- No leilão, o que é melhor para você fica no fim, para não ser vendido sem querer.
+    if oa ~= ob then return (oa < ob) ~= ns.Mercado.aberto end
     local va = (a.veredito.leilao or a.info.vendedor) * a.total
     local vb = (b.veredito.leilao or b.info.vendedor) * b.total
     if va ~= vb then return va > vb end
@@ -283,11 +346,12 @@ function P.Abrir()
   end
   mensagem, indice, topo, oferta = nil, 1, 0, nil
   f:Show()
+  if modo == "ofertas" then ns.Ofertas.Procurar() end
   P.Recarregar()
 end
 
 function P.Fechar()
-  if pendente or armado then -- B primeiro cancela a venda armada
+  if pendente or armado or ns.Ofertas.Armada() then -- B primeiro cancela o que está armado
     Desarmar()
     P.Desenhar()
     return
@@ -300,7 +364,7 @@ function P.Alternar()
 end
 
 function P.Escolher(i)
-  if postando or not lista[i] or i == indice then return end
+  if postando or ns.Ofertas.Comprando() or not lista[i] or i == indice then return end
   indice, mensagem = i, nil
   Preparar(Escolhido())
   P.Desenhar()
@@ -321,6 +385,16 @@ function P.Preco(sinal)
 end
 
 function P.Quantidade(sinal)
+  if modo == "giro" then
+    ns.Vendas.porUnidade = not ns.Vendas.porUnidade
+    indice, topo, lista = 1, 0, {}
+    return P.Recarregar()
+  end
+  if modo == "ofertas" then
+    mensagem = ns.Ofertas.Quantidade(Escolhido(), sinal)
+    P.Desenhar()
+    return
+  end
   if not oferta or postando then return end
   Desarmar()
   if oferta.max > 1 then
@@ -336,7 +410,12 @@ function P.Quantidade(sinal)
 end
 
 function P.Duracao()
-  if postando or not ns.Mercado.aberto then return end
+  if modo == "giro" then
+    ns.Vendas.minhas = not ns.Vendas.minhas
+    indice, topo, lista = 1, 0, {}
+    return P.Recarregar()
+  end
+  if postando or modo ~= "vender" or not ns.Mercado.aberto then return end
   Desarmar()
   ns.db.opcoes.duracao = ns.db.opcoes.duracao % 3 + 1
   if oferta then
@@ -346,8 +425,46 @@ function P.Duracao()
   P.Desenhar()
 end
 
+-- Vai para achados ou ofertas; repetir volta às vendas. A primeira visita já procura.
+function P.TrocarModo(alvo)
+  if postando or ns.Ofertas.Comprando() then return end
+  if not ns.Mercado.aberto and alvo ~= "giro" then
+    ns.Diga("isso funciona com o leilão aberto.")
+    return
+  end
+  P.Abrir()
+  if not f:IsShown() then return end
+  Desarmar()
+  ns.Mercado.CancelarConsulta()
+  if modo == "ofertas" then ns.Ofertas.Pausar() end
+  modo = modo == alvo and "vender" or alvo
+  if modo ~= "achados" then ns.Achados.Parar() end
+  mensagem, oferta, indice, topo = nil, nil, 1, 0
+  lista = {}
+  if modo == "achados" and not ns.Achados.quando then ns.Achados.Procurar() end
+  if modo == "ofertas" then ns.Ofertas.Procurar() end
+  P.Recarregar()
+end
+
+function P.AchadosMudou()
+  if modo == "achados" and f:IsShown() then P.Recarregar() end
+end
+
+function P.OfertasMudou(texto)
+  if modo ~= "ofertas" or not f:IsShown() then return end
+  if texto then mensagem = texto end
+  P.Recarregar()
+end
+
 function P.Escanear()
   if postando then return end
+  if modo == "achados" then return ns.Achados.Procurar() end
+  if modo == "ofertas" then
+    mensagem = nil
+    ns.Ofertas.Procurar(true)
+    P.Desenhar()
+    return
+  end
   ns.Mercado.Escanear()
   P.Desenhar()
 end
@@ -406,7 +523,22 @@ end
 
 -- 1º aperto: arma e mostra o que vai ser anunciado. 2º aperto: anuncia.
 function P.Confirmar()
+  if modo == "giro" then
+    mensagem = "Esta tela só mostra as vendas."
+    P.Desenhar()
+    return
+  end
   if not ns.Mercado.aberto or postando or not f:IsShown() then return end
+  if modo == "ofertas" then
+    mensagem = ns.Ofertas.Confirmar(Escolhido())
+    P.Desenhar()
+    return
+  end
+  if modo == "achados" then
+    mensagem = ns.Achados.Favoritar(Escolhido())
+    P.Desenhar()
+    return
+  end
   if pendente then
     local e = pendente
     pendente, postando = nil, e
@@ -476,6 +608,7 @@ ns.Mercado.aoMudar = function(oque)
   elseif oque == "fechou" then
     Desarmar()
     postando, oferta = nil, nil
+    modo, lista = "vender", {}
     f:Hide()
   elseif oque == "varredura" then
     oferta = nil
@@ -488,6 +621,8 @@ end
 
 f:SetScript("OnHide", function()
   Desarmar()
+  ns.Ofertas.Pausar()
+  if not ns.Mercado.aberto then modo = "vender" end
   ns.Mercado.CancelarConsulta()
   ns.Controle.Atualizar()
 end)

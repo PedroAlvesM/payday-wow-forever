@@ -48,7 +48,7 @@ function G.GameTooltip:AddDoubleLine(a, b) table.insert(self.linhas, a .. ": " .
 G.CreateFrame = novoQuadro
 G.print = function(t) table.insert(S.falas, t) end
 G.GetTime = function() return S.agora end
-G.time = function() return 1700000000 + math.floor(S.agora) end
+G.time = function() return (S.salto or 0) + 1700000000 + math.floor(S.agora) end
 G.date = function() return "01/01 00:00:00 " end
 G.C_Timer = { After = function(s, fn) table.insert(S.timers, { em = S.agora + s, fn = fn }) end }
 S.combate = false
@@ -67,7 +67,7 @@ G.SlashCmdList = {}
 G.SOUNDKIT = { UI_EPICLOOT_TOAST = 1 }
 G.PlaySound = function() S.sons = (S.sons or 0) + 1 end
 G.Enum = { GameRule = {}, TooltipDataType = { Item = 0 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 },
-  AuctionHouseSortOrder = { Price = 0, Bid = 3, Buyout = 4 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 } }
+  AuctionHouseNotification = { BidPlaced = 0, AuctionWon = 2 }, AuctionHouseFilter = { UsableOnly = 2 }, AuctionHouseSortOrder = { Price = 0, Bid = 3, Buyout = 4 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 } }
 G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) S.dica = fn end }
 G.ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { b = b, s = s } end }
 
@@ -77,15 +77,27 @@ S.itens = {
   [2770] = { "Minério de Cobre", 1, 5, 7, 7, true }, [900] = { "Machado do Urso", 2, 500, 2, 1 },
   [901] = { "Lixo Cinza", 0, 90, 15, 0 }, [902] = { "Carta de Missão", 1, 0, 12, 0 }, [5175] = { "Totem da Terra", 1, 0, 0, 0 },
   [904] = { "Anel Raro", 3, 300, 4, 0 },
+  [910] = { "Maça Velha", 1, 50, 2, 4, loc = "INVTYPE_WEAPON", st = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 5 } },
+  [911] = { "Maça Boa", 2, 200, 2, 4, loc = "INVTYPE_WEAPON", nivel = 14, st = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 8 } },
+  [912] = { "Machadão", 2, 200, 2, 1, loc = "INVTYPE_2HWEAPON", nivel = 14, st = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 10 } },
+  [913] = { "Escudo", 1, 50, 4, 6, loc = "INVTYPE_SHIELD", st = { RESISTANCE0_NAME = 300, ITEM_MOD_STAMINA_SHORT = 2 } },
+  [914] = { "Anel de Força", 2, 100, 4, 0, loc = "INVTYPE_FINGER", nivel = 10, st = { ITEM_MOD_STRENGTH_SHORT = 3 } },
+  [915] = { "Anel de Intelecto", 2, 100, 4, 0, loc = "INVTYPE_FINGER", nivel = 10, st = { ITEM_MOD_INTELLECT_SHORT = 4 } },
+  [916] = { "Botas do Futuro", 2, 100, 4, 2, loc = "INVTYPE_FEET", nivel = 20, st = { ITEM_MOD_AGILITY_SHORT = 9 } },
+  [917] = { "Espada Proibida", 2, 100, 2, 7, loc = "INVTYPE_WEAPON", st = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 30 }, proibido = true },
+  [918] = { "Peitoral Verde", 2, 100, 4, 2, loc = "INVTYPE_CHEST", nivel = 15, st = {} },
   [903] = { "Água", 1, 25, 0, 5, true },
 }
-S.bolsa = {}
+S.bolsa, S.compras = {}, {}
 local function link(id) return "|cff|Hitem:" .. id .. "|h[" .. S.itens[id][1] .. "]|h|r" end
 S.link = link
 local function idDe(x) return type(x) == "number" and x or tonumber(x:match("item:(%d+)")) end
+G.UnitGUID = function() return 'eu' end
 G.C_Item = {
-  GetItemInfo = function(x) local id = idDe(x) local i = S.itens[id] if not i then return nil end
-    return i[1], link(id), i[2], 1, 1, "", "", 20, "", 134, i[3], i[4], i[5], 0 end,
+  GetItemInfoInstant = function(id) local i = S.itens[id] return id, '', '', i.loc or '', 134, i[4], i[5] end,
+  GetItemInfo = function(x) if type(x) == 'string' and not x:find('item:') then return nil end local id = idDe(x) local i = S.itens[id] if not i then return nil end
+    return i[1], link(id), i[2], 1, i.nivel or 1, "", "", 20, i.loc or "", 134, i[3], i[4], i[5], 0 end,
+  GetItemStats = function(l) local id = idDe(l) if S.semDados then return nil end return S.bonus and S.bonus[l] or S.itens[id].st or {} end,
   GetItemCount = function(id) local n = 0 for _, e in pairs(S.bolsa) do if e.id == id then n = n + e.n end end return n end,
   LockItem = function(l) S.bolsa[l.s].travado = true end, UnlockItem = function(l) S.bolsa[l.s].travado = nil end,
   DoesItemExist = function(l) return S.bolsa[l.s] ~= nil end,
@@ -98,6 +110,19 @@ G.C_Container = {
 S.prof = {}
 G.C_SkillInfo = { GetSkillLineInfoByID = function(id) return S.prof[id] end }
 S.receitas = {}
+S.usado = {}
+G.GetInventoryItemLink = function(_, e) return S.usado[e] and link(S.usado[e]) end
+G.GetInventoryItemID = function(_, e) return S.usado[e] end
+S.classe = "SHAMAN"
+G.UnitClass = function() return S.classe, S.classe end
+G.C_PlayerInfo = { CanUseItem = function(id) return not S.itens[id].proibido end }
+S.pontos = { 0, 0, 0 }
+G.C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end, GetCombatConfigIDForSpecGroup = function() return 9 end }
+G.C_Traits = {
+  GetConfigInfo = function() return { treeIDs = { 77 } } end,
+  GetGroupDisplayInfoByTreeID = function() return { { groupID = 30, orderIndex = 2, displayName = "Restauração" }, { groupID = 10, orderIndex = 0, displayName = "Elemental" }, { groupID = 20, orderIndex = 1, displayName = "Aperfeiçoamento" } } end,
+  GetGroupCurrencyInfo = function() local t = {} for i = 1, 3 do t[i] = { traitNodeGroupID = i * 10, currencyInfos = { { spent = S.pontos[i] } } } end return t end,
+}
 G.C_TradeSkillUI = {
   GetBaseProfessionInfo = function() return { professionID = S.janela } end,
   GetAllRecipeIDs = function() local t = {} for id in pairs(S.receitas) do t[#t+1] = id end return t end,
@@ -105,17 +130,30 @@ G.C_TradeSkillUI = {
   GetRecipeSchematic = function(id) local r = {} for _, m in ipairs(S.receitas[id].mats) do r[#r+1] = { reagents = { { itemID = m } } } end return { reagentSlotSchematics = r } end,
 }
 
+-- correio: { nome, valor, qtd, dias, dinheiro, deposito, taxa, tipo }
+S.correio = {}
+G.GetInboxNumItems = function() return #S.correio end
+G.GetInboxInvoiceInfo = function(i) local m = S.correio[i] return m.tipo or "seller", m[1], "x", m[2], 0, m[6], m[7], 0, 0, 0, m[3] end
+G.GetInboxHeaderInfo = function(i) local m = S.correio[i] return "", "", "", "", m[5], 0, m[4] end
+
 -- leilão
 S.pronto, S.paginas, S.faixas = true, {}, {}
 local function chave(id) return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 } end
 S.chave = chave
 G.C_AuctionHouse = {
   IsThrottledMessageSystemReady = function() return S.pronto end,
-  SendBrowseQuery = function() S.pagina = 1 S.mandou = "browse" end,
+  FavoritesAreAvailable = function() return true end, IsFavoriteItem = function(k) return S.fav == k.itemID end,
+  SetFavoriteItem = function(k, v) S.fav = v and k.itemID or nil end,
+  SendBrowseQuery = function(q) S.consulta = q S.pagina = 1 S.mandou = "browse" end,
   RequestMoreBrowseResults = function() S.pagina = S.pagina + 1 S.mandou = "mais" end,
   HasFullBrowseResults = function() return S.pagina >= #S.paginas end,
   GetBrowseResults = function() return S.paginas[1] end,
   MakeItemKey = chave,
+  GetItemKeyInfo = function(k) return { isCommodity = S.itens[k.itemID][6] or false } end,
+  GetTimeLeftBandInfo = function() return 0, 1800 end,
+  StartCommoditiesPurchase = function(id, q) S.cotou = { id, q } end, CancelCommoditiesPurchase = function() S.cancelou = (S.cancelou or 0) + 1 end,
+  ConfirmCommoditiesPurchase = function(id, q) S.compras[#S.compras+1] = { id, q } end, GetQuoteDurationRemaining = function() return S.cotacao or 30 end,
+  PlaceBid = function(id, v) S.compras[#S.compras+1] = { id, v } end,
   GetItemKeyFromItem = function(l) return chave(S.bolsa[l.s].id) end,
   GetItemCommodityStatus = function(l) return S.itens[S.bolsa[l.s].id][6] and 2 or 1 end,
   SendSearchQuery = function(k) S.buscas[#S.buscas+1] = k.itemID end,
@@ -124,7 +162,7 @@ G.C_AuctionHouse = {
   GetNumCommoditySearchResults = function(id) return #(S.faixas[id] or {}) end,
   GetCommoditySearchResultInfo = function(id, i) local f = S.faixas[id][i] return { unitPrice = f[1], quantity = f[2], containsOwnerItem = f[3] } end,
   GetNumItemSearchResults = function(k) return #(S.faixas[k.itemID] or {}) end,
-  GetItemSearchResultInfo = function(k, i) local f = S.faixas[k.itemID][i] return { buyoutAmount = f[1], quantity = f[2], containsOwnerItem = f[3], itemLink = f[4] or link(k.itemID) } end,
+  GetItemSearchResultInfo = function(k, i) local f = S.faixas[k.itemID][i] return { auctionID = f.id or i, minBid = f.lance, bidder = f.quem, timeLeft = f.tempo, buyoutAmount = f[1], quantity = f[2], containsOwnerItem = f[3], itemLink = f[4] or link(k.itemID) } end,
   CalculateItemDeposit = function() return 30 end, CalculateCommodityDeposit = function(_, _, q) return q end,
   GetAvailablePostCount = function(l) return G.C_Item.GetItemCount(S.bolsa[l.s].id) end,
   IsSellItemValid = function(l) return not S.bolsa[l.s].preso end,

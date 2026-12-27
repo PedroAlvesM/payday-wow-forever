@@ -64,10 +64,13 @@ local function Avisar(id, info, qtd, vinculado)
   local r = ns.Veredito.Avaliar(id, info, vinculado, C_Item.GetItemCount(id) or qtd)
   local tipo = S.Classificar({ vinculado = vinculado, qualidade = info.qualidade, leilao = r.leilao,
     vendedor = info.vendedor, qtd = qtd, minimo = S.Minimo(UnitLevel("player")) })
+  if r.codigo == "equipar" then tipo = "equipar" end
   if not tipo then return end
   local nome = info.link .. (qtd > 1 and " x" .. qtd or "")
   local linha
-  if tipo == "raro" then
+  if tipo == "equipar" then
+    linha = "Equipe! " .. r.motivo
+  elseif tipo == "raro" then
     linha = "Item raro sem preço no scan. Confira no leilão antes de vender."
   else
     linha = ("Leilão %s, vendedor %s"):format(ns.Dinheiro(r.leilao * qtd), info.vendedor > 0 and ns.Dinheiro(info.vendedor * qtd) or "não compra")
@@ -77,7 +80,7 @@ local function Avisar(id, info, qtd, vinculado)
   end
   ns.ultimo = { itemID = id, info = info, vinculado = vinculado }
   fila[#fila + 1] = { icone = info.icone, titulo = nome, detalhe = linha }
-  ns.Diga(nome .. ": " .. linha .. " Para travar: /payday travar")
+  ns.Diga(nome .. ": " .. linha .. (tipo == "equipar" and "" or " Para travar: /payday travar"))
   ns.Log(("aviso %s: item %d x%d"):format(tipo, id, qtd))
   if not mostrando then Proximo() end
 end

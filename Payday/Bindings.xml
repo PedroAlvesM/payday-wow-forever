@@ -20,4 +20,13 @@
 	<Binding name="PAYDAY_TRAVAR" category="Payday">
 		PaydayAcao("travar")
 	</Binding>
+	<Binding name="PAYDAY_ACHADOS" category="Payday">
+		PaydayAcao("achados")
+	</Binding>
+	<Binding name="PAYDAY_OFERTAS" category="Payday">
+		PaydayAcao("ofertas")
+	</Binding>
+	<Binding name="PAYDAY_VENDIDOS" category="Payday">
+		PaydayAcao("vendidos")
+	</Binding>
 </Bindings>
