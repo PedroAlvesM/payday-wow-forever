@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Payday
+## Notes: Preco no leilao, preco no vendedor e um veredito para cada item da bolsa. Feito para jogar no controle.
+## Notes-ptBR: Preço no leilão, preço no vendedor e um veredito para cada item da bolsa. Feito para jogar no controle.
+## Author: Pedro
+## Version: 0.2.0
+## SavedVariables: PaydayDB
+## SavedVariablesPerCharacter: PaydayCharDB
+
+Nucleo.lua
+Mercado.lua
+Profissoes.lua
+Veredito.lua
+Dica.lua
+Saque.lua
+Painel.lua
+Controle.lua
+Comandos.lua

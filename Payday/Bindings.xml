@@ -1,0 +1,23 @@
+<Bindings>
+	<Binding name="PAYDAY_PAINEL" category="Payday">
+		PaydayAcao("painel")
+	</Binding>
+	<Binding name="PAYDAY_ESCANEAR" category="Payday">
+		PaydayAcao("escanear")
+	</Binding>
+	<Binding name="PAYDAY_ITEM" category="Payday">
+		PaydayAcao("item")
+	</Binding>
+	<Binding name="PAYDAY_PROXIMO" category="Payday">
+		PaydayAcao("proximo")
+	</Binding>
+	<Binding name="PAYDAY_ANTERIOR" category="Payday">
+		PaydayAcao("anterior")
+	</Binding>
+	<Binding name="PAYDAY_ANUNCIAR" category="Payday">
+		PaydayAcao("anunciar")
+	</Binding>
+	<Binding name="PAYDAY_TRAVAR" category="Payday">
+		PaydayAcao("travar")
+	</Binding>
+</Bindings>
