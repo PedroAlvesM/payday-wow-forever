@@ -22,9 +22,9 @@ local PAINEL = {
   { "PADLSHOULDER", "LB", function() ns.Painel.Quantidade(-1) end },
   { "PADRSHOULDER", "RB", function() ns.Painel.Quantidade(1) end },
   { "PADLSTICK", "L3", function() ns.Painel.Alternar() end },
-  { "PADRSTICK", "R3", function() ns.Painel.TrocarModo("achados") end },
-  { "PADRTRIGGER", "RT", function() ns.Painel.TrocarModo("ofertas") end },
-  { "PADLTRIGGER", "LT", function() ns.Painel.TrocarModo("giro") end },
+  { "PADRSTICK", "R3", function() ns.Painel.Aba(1) end }, -- reserva do RT,
+  { "PADRTRIGGER", "RT", function() ns.Painel.Aba(1) end },
+  { "PADLTRIGGER", "LT", function() ns.Painel.Aba(-1) end },
 }
 for _, t in ipairs(PAINEL) do
   local b = CreateFrame("Button", "PaydayControle" .. t[2], dono)
@@ -71,33 +71,50 @@ end)
 ns.Ouvir("PLAYER_REGEN_ENABLED", function() C.Atualizar() end)
 
 ---------------------------------------------------------------- dicas na tela
-local LETRA = { PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y", PADLSHOULDER = "LB", PADRSHOULDER = "RB", PADLSTICK = "L3", PADRSTICK = "R3", PADRTRIGGER = "RT", PADLTRIGGER = "LT" }
+local LETRA = { PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y", PADLSHOULDER = "LB", PADRSHOULDER = "RB", PADLSTICK = "L3", PADRTRIGGER = "RT", PADLTRIGGER = "LT",
+  PADDLEFT = "Esq", PADDRIGHT = "Dir" }
 local function Icone(tecla)
   local u = InputIconTextureSetUtility
   if u and u.GetNormalActiveInputIconButtonTexture then
     local ok, atlas = pcall(u.GetNormalActiveInputIconButtonTexture, tecla)
-    if ok and type(atlas) == "string" and atlas ~= "" then return "|A:" .. atlas .. ":18:18|a" end
+    if ok and type(atlas) == "string" and atlas ~= "" then return "|A:" .. atlas .. ":28:28|a" end
   end
   return "|cffe5be5b" .. LETRA[tecla] .. "|r"
 end
 
-function C.Dicas(noLeilao, modo)
-  if modo == "giro" then
-    return table.concat({ Icone("PAD4") .. (ns.Vendas.minhas and " mercado" or " suas vendas"), Icone("PADRSHOULDER") .. " mudar a ordem",
-      Icone("PADLTRIGGER") .. " voltar", Icone("PAD2") .. " fechar" }, "   ") .. (noLeilao and "   " .. Icone("PAD3") .. " escanear" or "")
+function C.DicasDasAbas() return Icone("PADLTRIGGER"), Icone("PADRTRIGGER") end
+
+local CONFIRMA = { vender = "anunciar", anuncios = "retirar", ofertas = "comprar", achados = "favoritar" }
+local ESCANEIA = { inicio = "escanear", vender = "escanear", anuncios = "conferir de novo", giro = "escanear", fazer = "escanear", ofertas = "escanear", achados = "procurar de novo" }
+
+-- Duas linhas, só com o que vale agora. s = { modo, leilao, item, varios, armado }
+function C.Dicas(s)
+  local um, dois = {}, {}
+  local function Por(t, texto, ...)
+    local icones = ""
+    for _, tecla in ipairs({ ... }) do icones = icones .. (icones ~= "" and " " or "") .. Icone(tecla) end
+    t[#t + 1] = icones .. " " .. texto
   end
-  if not noLeilao then return "Direcional: escolher    " .. Icone("PAD2") .. " fechar" end
-  if modo == "achados" then
-    return table.concat({ Icone("PAD1") .. " favoritar", Icone("PAD3") .. " procurar de novo", Icone("PADRSTICK") .. " voltar às vendas",
-      Icone("PAD2") .. " fechar" }, "   ") .. "\nDirecional: cima/baixo escolhe"
+  if s.armado then
+    Por(um, "confirmar", "PAD1")
+    Por(um, "cancelar", "PAD2")
+    return table.concat(um, "    "), ""
   end
-  if modo == "ofertas" then
-    return table.concat({ Icone("PAD1") .. " comprar", Icone("PAD3") .. " escanear", Icone("PADLSHOULDER") .. Icone("PADRSHOULDER") .. " quantidade",
-      Icone("PADRTRIGGER") .. " voltar às vendas", Icone("PAD2") .. " cancelar" }, "   ") .. "\nDirecional: cima/baixo escolhe"
+  if s.leilao then
+    if s.item and CONFIRMA[s.modo] then Por(um, CONFIRMA[s.modo], "PAD1") end
+    Por(um, ESCANEIA[s.modo], "PAD3")
+    if s.item and s.modo == "vender" then
+      Por(um, "duração", "PAD4")
+      Por(dois, "preço", "PADDLEFT", "PADDRIGHT")
+    end
+    if s.modo == "ofertas" then Por(dois, ns.db.opcoes.mostrarNpc and "esconder itens de NPCs" or "mostrar itens de NPCs", "PAD4") end
+    if s.varios and (s.modo == "vender" or s.modo == "ofertas") then Por(dois, "quantidade", "PADLSHOULDER", "PADRSHOULDER") end
   end
-  return table.concat({
-    Icone("PAD1") .. " anunciar", Icone("PAD3") .. " escanear", Icone("PAD4") .. " duração",
-    Icone("PADLSHOULDER") .. Icone("PADRSHOULDER") .. " quantidade",
-    Icone("PAD2") .. " voltar", Icone("PADLSTICK") .. " abre/fecha",
-  }, "   ") .. "\nDirecional: cima/baixo escolhe, esquerda/direita muda o preço   " .. Icone("PADRSTICK") .. " achados   " .. Icone("PADRTRIGGER") .. " compras   " .. Icone("PADLTRIGGER") .. " vendidos"
+  if s.modo == "giro" then
+    Por(dois, ns.Vendas.minhas and "ver mercado" or "ver suas vendas", "PAD4")
+    Por(dois, "mudar a ordem", "PADRSHOULDER")
+  end
+  Por(um, "fechar", "PAD2")
+  if s.leilao and s.modo ~= "giro" then Por(dois, "abre e fecha", "PADLSTICK") end
+  return table.concat(um, "    "), table.concat(dois, "    ")
 end

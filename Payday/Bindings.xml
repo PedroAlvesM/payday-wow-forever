@@ -29,4 +29,10 @@
 	<Binding name="PAYDAY_VENDIDOS" category="Payday">
 		PaydayAcao("vendidos")
 	</Binding>
+	<Binding name="PAYDAY_ANUNCIADOS" category="Payday">
+		PaydayAcao("anunciados")
+	</Binding>
+	<Binding name="PAYDAY_FAZER" category="Payday">
+		PaydayAcao("fazer")
+	</Binding>
 </Bindings>

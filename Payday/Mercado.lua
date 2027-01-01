@@ -51,7 +51,7 @@ end
 M.QuandoLivre = QuandoLivre
 function M.SoltarVez(tipo) espera[tipo] = nil end
 ns.Ouvir("AUCTION_HOUSE_THROTTLED_SYSTEM_READY", function()
-  for _, tipo in ipairs({ "compra", "varredura", "consulta", "achados", "ofertas" }) do
+  for _, tipo in ipairs({ "compra", "varredura", "consulta", "achados", "ofertas", "anuncios" }) do
     local fn = espera[tipo]
     if fn then
       espera[tipo] = nil
@@ -95,6 +95,7 @@ local function Encerrar(completa, motivo)
     ns.Vendas.AoEscanear(d, v)
     ns.Ofertas.AoEscanear(d, v)
     d.preco, d.qtd, d.versoes, d.quando = v.preco, v.qtd, v.versoes, time()
+    M.EsquecerVivos()
     ns.Diga(("scan pronto: %d itens com preço, em %d s."):format(v.itens, GetTime() - v.inicio))
   else
     -- Interrompida: aproveita o que chegou, sem apagar os preços antigos.
@@ -143,8 +144,9 @@ function M.Escanear()
     ns.Diga("espere a busca de achados terminar.")
     return false
   end
-  if ns.Ofertas.Comprando() then return false end
+  if ns.Ofertas.Comprando() or ns.Anuncios.Retirando() then return false end
   ns.Ofertas.Parar()
+  ns.Anuncios.Parar()
   local v = { preco = {}, qtd = {}, versoes = {}, itens = 0, paginas = 0, passo = 0, inicio = GetTime() }
   varredura = v
   ns.Diga("escaneando o leilão. Fique com a janela aberta até terminar.")
@@ -176,10 +178,37 @@ ns.Ouvir("AUCTION_HOUSE_BROWSE_FAILURE", function()
 end)
 
 ---------------------------------------------------------------- consulta ao vivo
--- faixas: lista { preco, qtd, meu } do mais barato para o mais caro.
--- Regra: 1 cobre abaixo do menor anúncio, sem competir comigo mesmo, ignorando
--- um anúncio perdido por menos da metade do preço dos demais.
-function M.Sugerir(faixas)
+-- Primeira quantidade grande: vale deixar passar os poucos mais baratos e ficar logo abaixo dela.
+-- "Poucos" = até 5% de tudo à venda (e, sabendo quanto vende, até o que sai em meio dia).
+-- "Grande" = pelo menos 10 vezes os que ficam na frente. Nunca acima do preço do terço mais barato.
+-- Devolve o preço dela, quantos ficam na frente e quantos há nela; nil = siga o menor.
+local POUCOS, GRANDE = 0.05, 10
+function M.Poucos(frente, grande, total, dia)
+  return frente <= math.min(total * POUCOS, dia and dia / 2 or math.huge) and grande >= frente * GRANDE
+end
+function M.Parede(faixas, dia)
+  local grupos, total = {}, 0
+  for _, f in ipairs(faixas) do
+    local n, g = f.vezes or f.qtd or 1, grupos[#grupos]
+    total = total + n
+    if g and g.preco == f.preco then g.qtd, g.meu = g.qtd + n, g.meu or f.meu
+    else grupos[#grupos + 1] = { preco = f.preco, qtd = n, meu = f.meu } end
+  end
+  local limite = math.min(total * POUCOS, dia and dia / 2 or math.huge)
+  local frente, achei, antes = 0, nil, 0
+  for i, g in ipairs(grupos) do
+    if frente > limite or frente > total / 3 then break end
+    if i > 1 and g.qtd >= frente * GRANDE then achei, antes = g, frente end
+    frente = frente + g.qtd
+  end
+  if achei then return achei.preco, antes, achei.qtd, achei.meu end
+end
+
+-- faixas: lista { preco, qtd, meu } do mais barato para o mais caro. dia: quantos vendem por dia, se sei.
+-- Regra: 1 cobre abaixo da primeira quantidade grande ou, sem ela, do menor anúncio, sem competir
+-- comigo mesmo, ignorando um anúncio perdido por menos da metade do preço dos demais.
+-- Devolve preço, total, quantos ficam na frente, se é meu e quantos há na quantidade grande.
+function M.Sugerir(faixas, dia)
   local total = 0
   for _, f in ipairs(faixas) do total = total + f.qtd end
   if total == 0 then return nil end
@@ -197,11 +226,32 @@ function M.Sugerir(faixas)
     end
     ignorado = ignorado + f.qtd
   end
+  local parede, frente, qtd, meu = M.Parede(faixas, dia)
+  if parede and parede > base.preco then return meu and parede or parede - 1, total, frente, meu, qtd end
   local preco = base.meu and base.preco or math.max(1, base.preco - 1)
   return preco, total, ignorado, base.meu
 end
 
 local consulta
+function M.Consultando() return consulta ~= nil end
+
+-- O jogo manda os anúncios em páginas, do mais barato para o mais caro: sem todas, a mediana e o maior são "pelo menos".
+function M.Completo(commodity, itemID, itemKey)
+  if commodity then return C_AuctionHouse.HasFullCommoditySearchResults(itemID) end
+  return C_AuctionHouse.HasFullItemSearchResults(itemKey)
+end
+
+-- Menor, mediana, maior e sugerido de cada item da bolsa, da última consulta. O scan só traz o menor.
+local RECONFERIR = 600
+local vivo = {}
+local function ChaveViva(id, equipavel, link) return equipavel and id .. ":" .. ((link or ""):match("%[(.-)%]") or "") or id end
+function M.Vivo(g) return vivo[ChaveViva(g.itemID, g.info.equipavel, g.link)] end
+function M.FaltaConferir(g)
+  local v = M.Vivo(g)
+  return not v or GetTime() - v.quando > RECONFERIR
+end
+
+function M.EsquecerVivos() vivo = {} end
 
 local function LerFaixas(q)
   local faixas = {}
@@ -228,21 +278,39 @@ local function LerFaixas(q)
   return faixas
 end
 
+-- O preço do meio, contando unidades: metade do que está à venda custa isso ou menos.
+function M.Mediana(faixas)
+  local total, soma = 0, 0
+  for _, f in ipairs(faixas) do total = total + f.qtd end
+  for _, f in ipairs(faixas) do
+    soma = soma + f.qtd
+    if soma * 2 >= total then return f.preco end
+  end
+end
+
 local function Responder(q, falhou)
   if consulta ~= q then return end
   consulta = nil
   espera.consulta = nil
   if falhou then
+    if vivo[q.viva] then vivo[q.viva].quando = GetTime() else vivo[q.viva] = { quando = GetTime(), falhou = true } end
     q.retorno({ falhou = true })
     return
   end
-  local preco, total, ignorado, meu = M.Sugerir(LerFaixas(q))
-  q.retorno({ preco = preco, total = total or 0, ignorado = ignorado or 0, meu = meu })
+  local faixas = LerFaixas(q)
+  -- O preço visto agora fica salvo, sem precisar de outro scan. Com versões diferentes, não dá para misturar.
+  local d = M.Dados()
+  if faixas[1] and not d.versoes[q.itemID] and not q.equipavel then d.preco[q.itemID] = faixas[1].preco end
+  local preco, total, ignorado, meu, parede = M.Sugerir(faixas, ns.Vendas.PorDia(q.itemID))
+  vivo[q.viva] = { quando = GetTime(), menor = faixas[1] and faixas[1].preco, sugerido = preco, mediana = M.Mediana(faixas), maior = faixas[1] and faixas[#faixas].preco,
+    mais = not M.Completo(q.commodity, q.itemID, q.itemKey) or nil }
+  q.retorno({ preco = preco, total = total or 0, ignorado = ignorado or 0, meu = meu, parede = parede })
 end
 
 -- Consulta os anúncios atuais de um grupo da bolsa. Só a consulta mais nova vale.
 function M.Consultar(g, loc, retorno)
-  local q = { itemID = g.itemID, nome = (g.link or ""):match("%[(.-)%]"), retorno = retorno }
+  local q = { itemID = g.itemID, nome = (g.link or ""):match("%[(.-)%]"), retorno = retorno, equipavel = g.info.equipavel,
+    viva = ChaveViva(g.itemID, g.info.equipavel, g.link) }
   q.commodity = C_AuctionHouse.GetItemCommodityStatus(loc) == Enum.ItemCommodityStatus.Commodity
   if g.info.equipavel then
     q.itemKey = C_AuctionHouse.MakeItemKey(g.itemID) -- sem nível nem bônus, como a aba Vender da Blizzard
@@ -297,6 +365,7 @@ ns.Ouvir("AUCTION_HOUSE_CLOSED", function()
   Encerrar(false, "a janela do leilão fechou")
   ns.Achados.Parar()
   ns.Ofertas.Fechou()
+  ns.Anuncios.Fechou()
   M.CancelarConsulta()
   M.aoMudar("fechou")
 end)

@@ -209,7 +209,7 @@ function A.Situacao()
 end
 
 function A.Detalhe(a)
-  local t = { a.link, ns.Equipamento.Frase(a.melhora) }
+  local t = { a.link, ns.Equipamento.Frase(a.melhora) .. " " .. ns.Equipamento.Para() }
   t[#t + 1] = ("Preço: %s   Seu dinheiro: %s"):format(ns.Dinheiro(a.preco), ns.Dinheiro(GetMoney()))
   t[#t + 1] = a.favorito and "|cff60e060Está nos seus favoritos do leilão.|r Abra os favoritos para comprar."
     or "Marque como favorito para achar na janela do leilão sem digitar."

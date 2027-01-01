@@ -36,6 +36,7 @@ function acoes.profissoes()
   for id, p in pairs(ns.Profissoes.Lista()) do
     achou = true
     ns.Diga(("%s: %d de %d%s"):format(p.nome, p.rank, p.max, ns.char.receitas[id] and " (receitas lidas)" or ""))
+    ns.Profissoes.DizerPlano(p)
   end
   if not achou then ns.Diga("nenhuma profissão aprendida ainda.") end
   local falta = ns.Profissoes.FaltaLer()
@@ -62,14 +63,21 @@ end
 
 function acoes.reserva(resto)
   local n = tonumber(resto)
-  if n and n >= 0 then ns.db.opcoes.reserva = math.floor(n) end
-  ns.Diga(("guardo até %d de cada material das suas profissões."):format(ns.db.opcoes.reserva))
+  if n and n >= 0 then ns.db.opcoes.reservaFixa = math.floor(n) elseif resto == "auto" then ns.db.opcoes.reservaFixa = nil end
+  local fixa = ns.db.opcoes.reservaFixa
+  ns.Diga(fixa and ("guardo %d de cada material das suas profissões. Para calcular pelas receitas: /payday reserva auto"):format(fixa)
+    or "guardo de cada material o que as suas receitas pedem para subir a profissão.")
+  if n or resto == "auto" then ns.Painel.Recarregar() end
 end
 
 function acoes.achados() ns.Painel.TrocarModo("achados") end
 function acoes.oportunidades() ns.Painel.TrocarModo("ofertas") end
 acoes.ofertas = acoes.oportunidades
+function acoes.anunciados() ns.Painel.TrocarModo("anuncios") end
 function acoes.vendidos() ns.Painel.TrocarModo("giro") end
+function acoes.vender() ns.Painel.TrocarModo("vender") end
+function acoes.tempo() for _, t in ipairs(ns.Tempo.Relatorio()) do ns.Diga(t) end end
+function acoes.fazer() ns.Painel.TrocarModo("fazer") end
 
 -- /payday teto 30: achados custam no máximo 30% do seu dinheiro
 function acoes.teto(resto)
@@ -92,14 +100,16 @@ function acoes.comparar()
   local a = ns.ultimo
   if not a or not a.info.equipavel then ns.Diga("selecione um equipamento na bolsa primeiro.") return end
   local pesos = ns.Equipamento.Perfil()
-  local pontos, st
-  if pesos then pontos, st = ns.Equipamento.Pontos(a.info.link, a.info.equipLoc, pesos) end
-  if not pontos then ns.Diga("o jogo ainda não informou os atributos deste item.") return end
-  local t = {}
-  for k, v in pairs(st) do t[#t + 1] = (_G[k] or k) .. " " .. (math.floor(v * 10 + 0.5) / 10) end
-  table.sort(t)
-  ns.Diga(("%s: %.1f pontos. Lido: %s. Pode usar: %s."):format(a.info.link, pontos, #t > 0 and table.concat(t, ", ") or "nada",
-    ns.Equipamento.PodeUsar(a.itemID, a.info) and "sim" or "não"))
+  local E = ns.Equipamento
+  local conta = pesos and E.Conta(a.info.link, a.info.equipLoc, pesos)
+  if not conta then ns.Diga("o jogo ainda não informou os atributos deste item.") return end
+  ns.Diga(E.Para())
+  ns.Diga(conta .. (E.PodeUsar(a.itemID, a.info) and "" or " Você não pode usar agora."))
+  for _, espaco in ipairs(E.ESPACOS[a.info.equipLoc] or {}) do
+    local usado = GetInventoryItemLink("player", espaco)
+    local info = usado and ns.InfoItem(usado)
+    if info then ns.Diga("Em uso: " .. (E.Conta(usado, info.equipLoc, pesos) or usado)) end
+  end
   local m = ns.Equipamento.Comparar(a.itemID, a.info.link, a.info)
   ns.Diga(m and ns.Equipamento.Frase(m) or "Não é melhor que o seu.")
 end
@@ -117,7 +127,7 @@ function acoes.aviso(resto)
 end
 
 function acoes.ajuda()
-  ns.Diga("/payday abre o painel. Também: escanear, item, anunciar, proximo, anterior, maispreco, menospreco, maisqtd, menosqtd, duracao, profissoes, status, auto, reserva 40, travar, aviso 10 (pratas), aviso auto, aviso desligar, achados, oportunidades, vendidos, teto 50, comparar, arvore 1/2/3/auto.")
+  ns.Diga("/payday abre o painel. Também: escanear, item, anunciar, proximo, anterior, maispreco, menospreco, maisqtd, menosqtd, duracao, profissoes, status, auto, reserva auto, reserva 40, travar, aviso 10 (pratas), aviso auto, aviso desligar, achados, oportunidades, anunciados, vendidos, fazer, vender, tempo, teto 50, comparar, arvore 1/2/3/auto.")
 end
 
 local function Executar(nome, resto)
@@ -140,8 +150,10 @@ _G.BINDING_NAME_PAYDAY_ESCANEAR = "Escanear o leilão"
 _G.BINDING_NAME_PAYDAY_ITEM = "Ver o veredito do item no chat"
 _G.BINDING_NAME_PAYDAY_PROXIMO = "Próximo item"
 _G.BINDING_NAME_PAYDAY_ANTERIOR = "Item anterior"
-_G.BINDING_NAME_PAYDAY_ACHADOS = "Achados no leilão"
+_G.BINDING_NAME_PAYDAY_ACHADOS = "Itens para seu personagem"
 _G.BINDING_NAME_PAYDAY_OFERTAS = "Oportunidades de compra"
-_G.BINDING_NAME_PAYDAY_VENDIDOS = "O que mais vende"
+_G.BINDING_NAME_PAYDAY_VENDIDOS = "Estatísticas: o que mais sai"
+_G.BINDING_NAME_PAYDAY_FAZER = "Itens de profissão que você pode criar"
+_G.BINDING_NAME_PAYDAY_ANUNCIADOS = "Itens anunciados"
 _G.BINDING_NAME_PAYDAY_TRAVAR = "Travar ou destravar o item"
 _G.BINDING_NAME_PAYDAY_ANUNCIAR = "Anunciar (apertar duas vezes)"

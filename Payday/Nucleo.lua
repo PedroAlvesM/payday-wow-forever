@@ -1,6 +1,6 @@
 -- Payday: base comum (dados salvos, eventos, dinheiro, mensagens).
 local ADDON, ns = ...
-ns.VERSAO = "0.5.1"
+ns.VERSAO = "0.9.30"
 
 -- Eventos: ns.Ouvir("EVENTO", funcao)
 local quadro = CreateFrame("Frame")
@@ -31,7 +31,11 @@ ns.Ouvir("ADDON_LOADED", function(nome)
   end
   ns.db.diario = ns.db.diario or {}
   ns.db.vendedor = ns.db.vendedor or {}
+  ns.db.limitado = ns.db.limitado or {} -- preço do que o vendedor tem em quantidade fixa
+  ns.db.loja = ns.db.loja or {} -- quanto o vendedor cobra
   ns.char.receitas = ns.char.receitas or {}
+  ns.char.treinador = ns.char.treinador or {}
+  ns.char.compras = ns.char.compras or {}
   ns.char.travados = ns.char.travados or {}
   ns.char.vendas = ns.char.vendas or { itens = {}, vistas = {} }
   ns.Log("carregado " .. ns.VERSAO)
@@ -50,14 +54,23 @@ function ns.Diga(texto)
 end
 
 -- 12345 cobres -> "1o 23p 45c"
+-- As moedas desenhadas do próprio jogo; sem elas, a letra colorida.
+local function Moeda(n, desenho, letra)
+  return desenho and desenho:format(n, 0, 0) or n .. letra
+end
+function ns.Milhar(n)
+  local t = tostring(math.floor(n)):reverse():gsub("(%d%d%d)", "%1."):reverse()
+  return (t:gsub("^%.", ""))
+end
+
 function ns.Dinheiro(v)
   if not v then return "?" end
   v = math.floor(v + 0.5)
   local o, p, c = math.floor(v / 10000), math.floor(v / 100) % 100, v % 100
   local t = {}
-  if o > 0 then t[#t + 1] = o .. "|cffffd700o|r" end
-  if p > 0 then t[#t + 1] = p .. "|cffc7c7cfp|r" end
-  if c > 0 or #t == 0 then t[#t + 1] = c .. "|cffeda55fc|r" end
+  if o > 0 then t[#t + 1] = Moeda(o, rawget(_G, "GOLD_AMOUNT_TEXTURE"), "|cffffd700o|r") end
+  if p > 0 then t[#t + 1] = Moeda(p, rawget(_G, "SILVER_AMOUNT_TEXTURE"), "|cffc7c7cfp|r") end
+  if c > 0 or #t == 0 then t[#t + 1] = Moeda(c, rawget(_G, "COPPER_AMOUNT_TEXTURE"), "|cffeda55fc|r") end
   return table.concat(t, " ")
 end
 
@@ -90,13 +103,16 @@ function ns.InfoItem(item)
 end
 
 -- Itens da bolsa, agrupados. Equipamento agrupa pelo link (o bônus muda), o resto pelo ID.
--- Lixo cinza fica de fora: outro addon já vende.
+-- Lixo cinza fica de fora: outro addon já vende. Menos o que o jogador comprou no leilão: esse é
+-- para revender.
+ns.AVISO_CINZA = "Este item é cinza: um addon que vende lixo sozinho pode vendê-lo ao vendedor. Anuncie antes de falar com um."
+function ns.LixoIgnorado(id, qualidade) return qualidade == 0 and not ns.Compras.Ultima(id) end
 function ns.LerBolsa()
   local grupos, lista = {}, {}
   for bolsa = 0, 5 do
     for espaco = 1, C_Container.GetContainerNumSlots(bolsa) or 0 do
       local c = C_Container.GetContainerItemInfo(bolsa, espaco)
-      if c and c.itemID and (c.quality or 1) > 0 then
+      if c and c.itemID and not ns.LixoIgnorado(c.itemID, c.quality) then
         local info = ns.InfoItem(c.hyperlink or c.itemID)
         if info then
           local chave = info.equipavel and c.hyperlink or c.itemID

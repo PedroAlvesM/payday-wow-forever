@@ -3,7 +3,9 @@
 ## Notes: Preco no leilao, preco no vendedor e um veredito para cada item da bolsa. Feito para jogar no controle.
 ## Notes-ptBR: Preço no leilão, preço no vendedor e um veredito para cada item da bolsa. Feito para jogar no controle.
 ## Author: Pedro
-## Version: 0.5.1
+## IconTexture: Interface\Icons\INV_Misc_Coin_02
+## Version: 0.9.30
+## OptionalDeps: QuestieDB
 ## SavedVariables: PaydayDB
 ## SavedVariablesPerCharacter: PaydayCharDB
 
@@ -13,6 +15,11 @@ Profissoes.lua
 Equipamento.lua
 Veredito.lua
 Vendas.lua
+Compras.lua
+Tempo.lua
+Banco.lua
+Fabrica.lua
+Anuncios.lua
 Achados.lua
 Ofertas.lua
 Dica.lua

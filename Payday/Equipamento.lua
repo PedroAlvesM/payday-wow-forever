@@ -23,14 +23,17 @@ local CURA = { int = 1, esp = 0.7, mana5 = 2, acerto = 0, cura = 1 }
 local TANQUE = { vig = 1.5, armadura = 0.08, defesa = 1.5, dps = 6, bloqueio = 0.5 }
 local CACADOR = { pm = 0, int = 0.3, dps = 1, dpsLonge = 12, paLonge = 1 }
 
+-- Corpo a corpo de quem está subindo de nível: Força e Agilidade saem das contas do próprio jogo (ver Vivos).
+local VIVO = { vivo = true }
+
 -- Por classe: as três árvores, na ordem do jogo, e a que vale antes de gastar pontos.
 local CLASSES = {
-  WARRIOR = { Fisico(2, 1), Fisico(2, 1), Fisico(1.5, 1, TANQUE), padrao = 1 },
-  PALADIN = { Magia(CURA), Fisico(1.5, 0.7, TANQUE), Fisico(2, 0.7, { int = 0.3 }), padrao = 3 },
+  WARRIOR = { Fisico(2, 0.4, VIVO), Fisico(2, 0.4, VIVO), Fisico(1.5, 1, TANQUE), padrao = 1 },
+  PALADIN = { Magia(CURA), Fisico(1.5, 0.7, TANQUE), Fisico(2, 0.4, { int = 0.3, vivo = true }), padrao = 3 },
   HUNTER = { Fisico(0.3, 2, CACADOR), Fisico(0.3, 2, CACADOR), Fisico(0.5, 2, CACADOR), padrao = 1 },
-  ROGUE = { Fisico(1, 2), Fisico(1, 2), Fisico(1, 2), padrao = 2 },
+  ROGUE = { Fisico(1, 1.5, VIVO), Fisico(1, 1.5, VIVO), Fisico(1, 1.5, VIVO), padrao = 2 },
   PRIEST = { Magia(CURA), Magia(CURA), Magia(), padrao = 3 },
-  SHAMAN = { Magia(), Fisico(2, 1.6, { int = 0.5, pm = 0.4 }), Magia(CURA), padrao = 2 },
+  SHAMAN = { Magia(), Fisico(2, 0.4, { int = 0.5, pm = 0.4, vivo = true, xama = true }), Magia(CURA), padrao = 2 },
   MAGE = { Magia(), Magia(), Magia(), padrao = 3 },
   WARLOCK = { Magia({ vig = 0.7 }), Magia({ vig = 0.8 }), Magia({ vig = 0.6 }), padrao = 1 },
   -- Druida em forma animal não usa o dano da arma.
@@ -52,12 +55,44 @@ local DPS = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
 
 ---------------------------------------------------------------- classe e árvore
 local arvore -- { n, nome, pontos }
-local function LerArvore()
+-- Talentos do xamã que fazem o Intelecto valer no corpo a corpo: feitiço, pontos e quanto dá por ponto de Intelecto.
+-- Destreza Mental: até 100% do Intelecto em poder de ataque. Rapidez Mental: até 30% em dano de feitiços.
+local TALENTOS = { { id = 415140, max = 3, peso = "pa", total = 1 }, { id = 30812, max = 2, peso = "pm", total = 0.3 } }
+local lidos -- por talento, os pontos gastos; false = não deu para ler
+
+local function Config()
   local grupo = C_SpecializationInfo.GetActiveSpecGroup()
   local config = C_SpecializationInfo.GetCombatConfigIDForSpecGroup(grupo)
   local dados = config and C_Traits.GetConfigInfo(config)
   local id = dados and dados.treeIDs and dados.treeIDs[1]
-  if not id then return nil end
+  return id and config, id
+end
+local function LerTalentos()
+  local config, id = Config()
+  if not config then return nil end
+  local r = {}
+  for _, no in ipairs(C_Traits.GetTreeNodes(id)) do
+    local info = C_Traits.GetNodeInfo(config, no)
+    for _, entrada in ipairs(info and info.entryIDs or {}) do
+      local e = C_Traits.GetEntryInfo(config, entrada)
+      local d = e and e.definitionID and C_Traits.GetDefinitionInfo(e.definitionID)
+      for i, t in ipairs(TALENTOS) do
+        if d and d.spellID == t.id then r[i] = math.min(info.activeRank, t.max) end
+      end
+    end
+  end
+  return r[1] and r[2] and r or nil
+end
+local function Talentos()
+  if lidos == nil then
+    local ok, r = pcall(LerTalentos)
+    lidos = ok and r or false
+  end
+  return lidos
+end
+local function LerArvore()
+  local config, id = Config()
+  if not config then return nil end
   local grupos, ids = C_Traits.GetGroupDisplayInfoByTreeID(id), {}
   table.sort(grupos, function(a, b) return a.orderIndex < b.orderIndex end)
   for i, g in ipairs(grupos) do ids[i] = g.groupID end
@@ -73,22 +108,51 @@ local function LerArvore()
   return melhor
 end
 
+-- Quanto 1 ponto de Força e de Agilidade dá a este personagem, em poder de ataque.
+-- O jogo informa o poder de ataque e a chance de crítico; 1% de crítico vale 1% do dano que ele causa hoje.
+local FORCA, AGILIDADE = 1, 2
+local ultimos -- a última leitura boa, para quando o jogo não deixar ler
+local function Vivos()
+  local function PorPonto(f, qual)
+    local _, tem = UnitStat("player", qual)
+    return (f(qual, tem + 20) - f(qual, tem)) / 20
+  end
+  local menor, maior = UnitDamage("player")
+  local porCritico = (menor + maior) / 2 / UnitAttackSpeed("player") * 14 / 100
+  local v = { forca = PorPonto(GetAttackPowerForStat, FORCA),
+    agi = PorPonto(GetAttackPowerForStat, AGILIDADE) + PorPonto(GetCritChanceFromStat, AGILIDADE) * 100 * porCritico }
+  assert(v.forca > 0 and v.forca < 10 and v.agi >= 0 and v.agi < 10)
+  return v
+end
+local function ComVivos(p)
+  if not p.vivo then return p end
+  local ok, v = pcall(Vivos)
+  if ok then ultimos = v end
+  local n = {}
+  for k, x in pairs(p) do n[k] = x end
+  -- Cada ponto de Agilidade também dá 2 de armadura.
+  if ultimos then n.forca, n.agi = ultimos.forca, ultimos.agi + 2 * p.armadura end
+  local talentos = p.xama and Talentos()
+  for i, t in ipairs(talentos and TALENTOS or {}) do n.int = n.int + talentos[i] / t.max * t.total * p[t.peso] end
+  return n
+end
+
 -- Devolve pesos, número da árvore, nome (se lido do jogo), e como foi escolhida.
 function E.Perfil()
   local _, classe = UnitClass("player")
   local c = CLASSES[classe]
   if not c then return nil end
   local fixa = ns.char.arvore
-  if fixa and c[fixa] then return c[fixa], fixa, nil, "escolhida por você" end
+  if fixa and c[fixa] then return ComVivos(c[fixa]), fixa, nil, "escolhida por você" end
   if arvore == nil then
     local ok, lida = pcall(LerArvore)
     arvore = ok and lida or false
   end
-  if arvore and c[arvore.n] then return c[arvore.n], arvore.n, arvore.nome, "pelos seus talentos" end
-  return c[c.padrao], c.padrao, nil, "padrão da classe"
+  if arvore and c[arvore.n] then return ComVivos(c[arvore.n]), arvore.n, arvore.nome, "pelos seus talentos" end
+  return ComVivos(c[c.padrao]), c.padrao, nil, "padrão da classe"
 end
 for _, evento in ipairs({ "PLAYER_TALENT_UPDATE", "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP" }) do
-  ns.Ouvir(evento, function() arvore = nil end)
+  ns.Ouvir(evento, function() arvore, lidos = nil, nil end)
 end
 
 ---------------------------------------------------------------- pontos
@@ -182,6 +246,37 @@ function E.Comparar(itemID, link, info)
   -- Diferença pequena não conta: os pesos não têm essa precisão.
   if ganho < 1 or ganho < atual * 0.05 then return nil end
   return { ganho = ganho, pct = atual > 0 and math.floor(ganho / atual * 100 + 0.5) or nil, link = atualLink, espaco = espaco }
+end
+
+-- Para quem a comparação foi feita, e de onde saiu a árvore.
+function E.Para()
+  local pesos, qual, nome, como = E.Perfil()
+  if not pesos then return "" end
+  if como == "padrão da classe" then
+    return ("Não achei pontos de talento: comparei pela árvore %d, que é um palpite. Para mudar: /payday arvore 1, 2 ou 3."):format(qual)
+  end
+  local t = ("Comparei para %s, %s."):format(nome or "a árvore " .. qual, como)
+  if not pesos.xama then return t end
+  local talentos, destreza = Talentos(), C_Spell.GetSpellName(TALENTOS[1].id) or "Mental Dexterity"
+  if not talentos then return t .. (" Não consegui ler o talento %s: o Intelecto pode valer mais do que contei."):format(destreza) end
+  return t .. (" %s: %d de %d, então cada ponto de Intelecto dá %s de poder de ataque."):format(destreza, talentos[1], TALENTOS[1].max,
+    (("%.2f"):format(talentos[1] / TALENTOS[1].max):gsub("%.", ",")))
+end
+
+-- A conta de um item, atributo por atributo: "Vigor 4 x 0.5 = 2.0".
+function E.Conta(link, equipLoc, pesos)
+  local soma, st = E.Pontos(link, equipLoc, pesos)
+  if not soma then return nil end
+  local t = {}
+  for nome, valor in pairs(st) do
+    if type(valor) == "number" then
+      local peso = nome == DPS and (LONGE[equipLoc] and "dpsLonge" or "dps") or ATRIBUTO[nome]
+      local p = peso and pesos[peso] or 0
+      t[#t + 1] = ("%s %s x %.2f = %.1f"):format(_G[nome] or nome, math.floor(valor * 10 + 0.5) / 10, p, valor * p)
+    end
+  end
+  table.sort(t)
+  return ("%s: %.1f pontos (%s)."):format(link, soma, #t > 0 and table.concat(t, ", ") or "nada lido")
 end
 
 function E.Frase(m)
