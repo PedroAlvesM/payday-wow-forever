@@ -90,7 +90,7 @@ G.ClearOverrideBindings = function() assert(not S.combate, "atalho em combate") 
 G.SlashCmdList = {}
 G.SOUNDKIT = { UI_EPICLOOT_TOAST = 1 }
 G.PlaySound = function() S.sons = (S.sons or 0) + 1 end
-G.Enum = { BankType = { Character = 0, Guild = 1, Account = 2 }, GameRule = {}, TooltipDataType = { Item = 0 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 },
+G.Enum = { BankType = { Character = 0, Guild = 1, Account = 2 }, GameRule = {}, TooltipDataLineType = { SellPrice = 11 }, TooltipDataType = { Item = 0 }, ItemCommodityStatus = { Unknown = 0, Item = 1, Commodity = 2 },
   AuctionStatus = { Active = 0, Sold = 1 }, AuctionHouseNotification = { BidPlaced = 0, AuctionWon = 2 }, AuctionHouseFilter = { UsableOnly = 2 }, AuctionHouseSortOrder = { Price = 0, Bid = 3, Buyout = 4 }, TradeskillRelativeDifficulty = { Optimal = 0, Medium = 1, Easy = 2, Trivial = 3 } }
 G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) S.dica = fn end }
 G.ItemLocation = { CreateFromBagAndSlot = function(_, b, s) return { b = b, s = s } end }
@@ -119,7 +119,7 @@ S.link = link
 local function idDe(x) return type(x) == "number" and x or tonumber(x:match("item:(%d+)")) end
 G.UnitGUID = function() return 'eu' end
 G.C_Item = {
-  GetItemInfoInstant = function(id) local i = S.itens[id] return id, '', '', i.loc or '', 134, i[4], i[5] end,
+  GetItemInfoInstant = function(id) local i = S.itens[id] if not i then return nil end return id, '', '', i.loc or '', 134, i[4], i[5] end,
   GetItemInfo = function(x) if type(x) == 'string' and not x:find('item:') then return nil end local id = idDe(x) local i = S.itens[id] if not i then return nil end
     return i[1], link(id), i[2], 1, i.nivel or 1, "", "", 20, i.loc or "", 134, i[3], i[4], i[5], 0 end,
   GetItemStats = function(l) local id = idDe(l) if S.semDados then return nil end return S.bonus and S.bonus[l] or S.itens[id].st or {} end,
@@ -147,7 +147,8 @@ S.loja = {}
 G.GetMerchantNumItems = function() return #S.loja end
 G.GetMerchantItemID = function(i) return S.loja[i][1] end
 G.ITEM_CONJURED = "Item conjurado"
-G.C_TooltipInfo = { GetItemByID = function(id) return { lines = { { leftText = S.itens[id][1] }, { leftText = id == 908 and "Item conjurado" or "x" } } } end }
+local function dicaDe(id) return S.descricao and { lines = S.descricao(id) } or { lines = { { leftText = S.itens[id][1] } } } end
+G.C_TooltipInfo = { GetHyperlink = function(l) S.pediuDica = "link" return dicaDe(idDe(l)) end, GetBagItem = function(_, s) S.pediuDica = "bolsa" return dicaDe(S.bolsa[s].id) end, GetItemByID = function(id) return { lines = { { leftText = S.itens[id][1] }, { leftText = id == 908 and "Item conjurado" or "x" } } } end }
 G.C_MerchantFrame = { GetItemInfo = function(i) local x = S.loja[i] return { price = x[2], stackCount = x[3] or 1, numAvailable = x[4] or -1, hasExtendedCost = false } end }
 -- treinador: { nome, perícia, ponto, item }
 S.treinador = {}

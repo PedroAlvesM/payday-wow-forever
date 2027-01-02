@@ -85,7 +85,7 @@ end
 function C.DicasDasAbas() return Icone("PADLTRIGGER"), Icone("PADRTRIGGER") end
 
 local CONFIRMA = { vender = "anunciar", anuncios = "retirar", ofertas = "comprar", achados = "favoritar" }
-local ESCANEIA = { inicio = "escanear", vender = "escanear", anuncios = "conferir de novo", giro = "escanear", fazer = "escanear", ofertas = "escanear", achados = "procurar de novo" }
+local ESCANEIA = { inicio = "escanear", vender = "escanear", anuncios = "conferir de novo", giro = "escanear", fazer = "escanear", guia = "escanear", ofertas = "escanear", achados = "procurar de novo" }
 
 -- Duas linhas, só com o que vale agora. s = { modo, leilao, item, varios, armado }
 function C.Dicas(s)

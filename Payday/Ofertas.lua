@@ -7,6 +7,7 @@ local _, ns = ...
 local O = { lista = {} }
 ns.Ofertas = O
 
+local MAX_COM_GUIA = 50 -- com os dados do TSM há mais candidatos que valem a conferência
 local MAX_BARATOS, MAX_LANCES, MAX_NPC, MOSTRAR = 30, 10, 10, 30
 local SCANS_MEDIO = 3 -- scans em horários diferentes para eu falar em preço médio
 local LISTA_VALE = 48 * 3600 -- depois disso, todo anúncio da lista salva já venceu
@@ -44,7 +45,10 @@ end
 -- deles e quantos ficaram fora da curva. "vezes": anúncios iguais que o jogo junta numa linha só. nil = sem base para dizer. A revenda fica
 -- abaixo do próximo anúncio, que venderia antes; se forem poucos, abaixo da primeira quantidade grande,
 -- e o último valor diz quantos ficam na frente.
-function O.Revenda(outros, hist, dia)
+-- guia: o que o TSM diz do item (ver Guia.lua). Com ele, a revenda nunca passa do preço de venda da
+-- região; false = vende pouco, então não aposto.
+function O.Revenda(outros, hist, dia, guia)
+  if guia == false then return end
   local h, n = Mediana(hist)
   local base, soma, total = 0, 0, 0
   for _, a in ipairs(outros) do
@@ -52,13 +56,14 @@ function O.Revenda(outros, hist, dia)
     total = total + n
     if a.preco <= outros[1].preco * FORA then base, soma = base + n, soma + a.preco * n end
   end
-  if n < 3 and base < 3 then return end
+  if n < 3 and base < 3 and not guia then return end
   local parede, frente = ns.Mercado.Parede(outros, dia)
   local proximo = outros[1] and math.max(1, (parede or outros[1].preco) - 1)
+  if guia then proximo = math.min(proximo or guia.preco, guia.preco) end
   local media = base > 0 and math.floor(soma / base + 0.5) or nil
   local revenda = math.min(h or proximo, proximo or h)
   if not parede or revenda < outros[1].preco then frente = nil end
-  return revenda, n >= 3 and base >= 3 and "boa" or "fraca", n, base, media, total - base, frente
+  return revenda, (guia or n >= 3) and base >= 3 and "boa" or "fraca", n, base, media, total - base, frente
 end
 -- O que fica à venda depois da compra: quantos ao todo e quantos na quantidade que segura o preço.
 local function Resto(outros, dia)
@@ -70,6 +75,10 @@ local function Resto(outros, dia)
   end
   local _, _, muro = ns.Mercado.Parede(outros, dia)
   return total, muro or primeiros
+end
+-- Quantos dá para vender num dia, pelo TSM e pelo que vejo sair deste leilão: não sugiro mais que isso.
+local function PorVez(o)
+  return o.guia and math.max(1, math.floor(math.min(o.guia.dia, o.dia or o.guia.dia))) or nil
 end
 local function Absurda(revenda, custo, qtd) return revenda * qtd > custo * SALTO end
 
@@ -140,15 +149,17 @@ function O.AvaliarMercadoria(anuncios, c)
     for _, m in ipairs(outrosMeus) do outros[#outros + 1], resto = m, resto + (m.qtd or 1) end
     for j = i + 1, #compraveis do outros[#outros + 1], resto = compraveis[j], resto + compraveis[j].qtd end
     table.sort(outros, function(x, y) return x.preco < y.preco end)
-    local revenda, confianca, scans, base, media, fora, frente = O.Revenda(outros, c.hist, c.dia)
-    if revenda and a.preco * 1.25 <= Liquido(revenda) and not Absurda(revenda, custo, qtd) and (resto == 0 or qtd <= resto * CAIU) then
+    local revenda, confianca, scans, base, media, fora, frente = O.Revenda(outros, c.hist, c.dia, c.guia)
+    if revenda and a.preco * 1.25 <= Liquido(revenda) and (c.guia or not Absurda(revenda, custo, qtd)) and (resto == 0 or qtd <= resto * CAIU) then
       if custo > c.teto then confianca = "fraca" end
       local ganho = Aceita(c, custo, qtd, revenda)
-      if ganho then
+      local porVez = PorVez(c)
+      -- Depois da primeira linha, só entra a faixa que dá para vender em um dia.
+      if ganho and (#faixas == 0 or not porVez or qtd <= porVez) then
         local copia = {}
         for j, l in ipairs(niveis) do copia[j] = l end
         local f = { tipo = "comprar", confianca = confianca, qtd = qtd, max = qtd, custo = custo, ganho = ganho, niveis = copia,
-          unidade = Liquido(revenda), revenda = revenda, scans = scans, outros = base, fora = fora, media = media, frente = frente, dia = c.dia }
+          unidade = Liquido(revenda), revenda = revenda, scans = scans, outros = base, fora = fora, media = media, frente = frente, dia = c.dia, guia = c.guia }
         f.resto, f.muro = Resto(outros, c.dia)
         faixas[#faixas + 1] = f
         if custo <= c.teto and (not melhor or ganho > melhor.ganho) then melhor = f end
@@ -206,16 +217,17 @@ function O.AvaliarItem(anuncios, c)
     local ganho = Certo(c, custo, 1)
     if ganho then o = { confianca = "certo", ganho = ganho, unidade = c.vendedor } end
     -- O bônus do equipamento muda o preço: ali o histórico por item não serve.
-    local revenda, confianca, scans, base, media, fora, frente = O.Revenda(outros, not c.equipavel and c.hist or nil, c.dia)
+    local revenda, confianca, scans, base, media, fora, frente = O.Revenda(outros, not c.equipavel and c.hist or nil, c.dia, c.guia)
     -- Lance começa baixo de propósito: a comparação é com a compra direta do mesmo anúncio.
-    if revenda and Absurda(revenda, a.preco and a.preco > custo and a.preco or custo, 1) then revenda = nil end
+    if revenda and c.varia then confianca = "fraca" end -- a média da região mistura os bônus
+    if revenda and not c.guia and Absurda(revenda, a.preco and a.preco > custo and a.preco or custo, 1) then revenda = nil end
     -- Se o ouro não compra todos os baratos, os que sobram vendem antes: vira aposta.
     local sobra = tipo == "comprar" and SobraItem({ iguais = iguais, custo = custo }, c.teto) or nil
     if sobra then confianca = "fraca" end
     if tipo == "comprar" and resto > 0 and iguais + 1 > resto * CAIU then revenda = nil end
     ganho = revenda and Aceita(c, custo, 1, revenda)
     if ganho and (not o or ganho > o.ganho * 2) then
-      o = { confianca = confianca, ganho = ganho, unidade = Liquido(revenda), revenda = revenda, scans = scans, outros = base, fora = fora, media = media, sobra = sobra, frente = frente, dia = c.dia }
+      o = { confianca = confianca, ganho = ganho, unidade = Liquido(revenda), revenda = revenda, scans = scans, outros = base, fora = fora, media = media, sobra = sobra, frente = frente, dia = c.dia, guia = c.guia }
       o.resto, o.muro = Resto(outros, c.dia)
     end
     if not o then return nil end
@@ -304,14 +316,14 @@ end
 -- A quantidade que mais rende vendendo pelo preço de agora, gastando até este dinheiro. nil = nenhuma
 -- compensa. Só nas linhas que dependem de revender.
 local function Melhor(o, dinheiro)
-  local melhor, cabem, custo = nil, 0, 0
+  local melhor, cabem, custo, porVez = nil, 0, 0, PorVez(o) or math.huge
   local function Ver(q, gasto)
     local ganho = q > 0 and Aceita({ nivel = UnitLevel("player") }, gasto, q, Agora(o, q))
     if ganho and (not melhor or ganho > melhor.ganho) then melhor = { q = q, ganho = ganho } end
   end
   for _, x in ipairs(O.Linhas(o)) do
-    if x.custo <= dinheiro then Ver(x.q, x.custo) end
-    local n = math.min(x.n, math.floor((dinheiro - custo) / x.preco))
+    if x.custo <= dinheiro and x.q <= porVez then Ver(x.q, x.custo) end
+    local n = math.min(x.n, math.floor((dinheiro - custo) / x.preco), porVez - cabem)
     if n > 0 then cabem, custo = cabem + n, custo + n * x.preco end
     if n < x.n then break end
   end
@@ -333,7 +345,7 @@ function O.Sugerir(o, dinheiro)
     O.Linhas(o) -- guarda a revenda da faixa inteira
     -- Se o que sugiro gastar não dá lucro, a linha vem com a menor compra que dá: a que cabe no ouro.
     q = Melhor(o, o.gastar) or 0
-    minimo = Melhor(o, dinheiro) or o.max
+    minimo = Melhor(o, dinheiro) or math.min(o.max, PorVez(o) or o.max)
   elseif o.niveis then
     while q > 0 and O.Custo(o.niveis, q) > o.gastar do q = q - 1 end
   elseif o.custo > o.gastar then q = 0 end
@@ -396,7 +408,9 @@ end
 function O.Vazio()
   local n = O.Escondidas()
   if n > 0 then return ("Só achei o que NPCs também vendem (%d %s). Para ver, marque Mostrar itens vendidos por NPCs."):format(n, n == 1 and "item escondido" or "itens escondidos") end
-  return O.mensagem or "Escaneie para procurar oportunidades de compra."
+  local aviso = ns.Guia.Aviso()
+  if O.mensagem and O.pouco and O.pouco > 0 then return O.mensagem .. (" Deixei de fora %d que pareciam baratos, mas vendem pouco na região."):format(O.pouco) .. (aviso and "\n" .. aviso or "") end
+  return (O.mensagem or "Escaneie para procurar oportunidades de compra.") .. (aviso and "\n" .. aviso or "")
 end
 
 ---------------------------------------------------------------- suspeitos do scan
@@ -430,7 +444,8 @@ function O.Abrir()
     for _, s in ipairs(itens) do
       local info = ns.InfoItem(s.itemID)
       if time() - s.visto > LISTA_VALE or tem[s.chave] then -- venceu, ou já conferi de novo
-      elseif s.tipo == "comprar" and s.revenda and Absurda(s.revenda, s.custo, s.qtd) then -- lista de uma versão anterior
+      elseif s.tipo == "comprar" and s.revenda and not s.guia and ns.Guia.Tem() then -- de antes dos dados de venda
+      elseif s.tipo == "comprar" and s.revenda and not s.guia and Absurda(s.revenda, s.custo, s.qtd) then -- lista de uma versão anterior
       elseif not info then falta[#falta + 1] = s
       elseif info.qualidade == 0 then -- cinza não é oportunidade
       else
@@ -487,6 +502,8 @@ local function Escolher(p)
   local dinheiro, nivel = GetMoney(), UnitLevel("player")
   local teto = dinheiro
   local baratos, lances, npcs = {}, {}, {}
+  local maximo = ns.Guia.Tem() and MAX_COM_GUIA or MAX_BARATOS
+  O.pouco = 0
   for _, id in ipairs(p.ids) do
     local preco, qtd = p.preco[id], p.qtd[id]
     local vendedor = ns.db.vendedor[id] or 0
@@ -494,7 +511,13 @@ local function Escolher(p)
     local equipavel = classe == 2 or classe == 4
     local h, n = Mediana(p.hist[id])
     local valor = vendedor
-    if h and not equipavel and not p.versoes[id] and preco <= h * 0.65 then valor = math.max(valor, math.min(Liquido(h), preco * SALTO)) end
+    local guia = ns.Guia.Regra(id)
+    local caiu = h and not equipavel and not p.versoes[id] and preco <= h * 0.65
+    if guia then
+      local recebe = Liquido(ns.Guia.Alvo(guia, p.hist[id], equipavel))
+      if preco * 1.25 <= recebe then valor = math.max(valor, recebe) end
+    elseif caiu and guia == nil then valor = math.max(valor, math.min(Liquido(h), preco * SALTO))
+    elseif caiu and vendedor <= preco then O.pouco = O.pouco + 1 end
     local uso, falta
     if h and n >= 2 and not equipavel and preco <= h * 0.8 then uso, falta = UsoDe(id, ns.InfoItem(id)) end
     -- O que NPC vende não toma a vez dos outros na conferência.
@@ -503,7 +526,13 @@ local function Escolher(p)
       baratos[#baratos + 1] = { id = id, nota = (math.min(h, preco * SALTO) - preco) * math.min(qtd, falta, math.floor(teto / preco)), hist = p.hist[id] }
     elseif preco <= teto and valor > preco then
       local cabem = math.min(qtd, math.floor(teto / preco))
-      baratos[#baratos + 1] = { id = id, nota = (valor - preco) * cabem, hist = p.hist[id] }
+      local peso = 1
+      if guia and valor > vendedor then
+        cabem = math.min(cabem, guia.dia)
+        -- Equipamento avulso demora mais para achar comprador, e estoque para vários dias segura o preço.
+        peso = (equipavel and 0.5 or 1) * (qtd > guia.dia * 3 and 0.3 or 1)
+      end
+      baratos[#baratos + 1] = { id = id, nota = (valor - preco) * cabem * peso, hist = p.hist[id] }
     elseif equipavel and vendedor >= ns.Veredito.GanhoMinimo(nivel) and vendedor <= dinheiro then
       -- O scan não mostra lances. Onde a compra direta já é quase o preço do vendedor, é mais provável haver lance abaixo.
       lances[#lances + 1] = { id = id, nota = vendedor / preco, hist = p.hist[id] }
@@ -518,8 +547,8 @@ local function Escolher(p)
   r.reserva = {}
   for _, c in ipairs(baratos) do
     if not Cinza(ns.InfoItem(c.id)) then
-      local t = #r < MAX_BARATOS and r or r.reserva
-      if #t >= MAX_BARATOS then break end
+      local t = #r < maximo and r or r.reserva
+      if #t >= maximo then break end
       t[#t + 1] = c
     end
   end
@@ -688,7 +717,8 @@ local function Responder(b, c, calado)
     if not calado then ns.Tempo.Conferi(c.id, anuncios, c.commodity, c.info.equipavel, completo) end
     local uso, falta = UsoDe(c.id, c.info)
     local ctx = { uso = uso, falta = falta, vendedor = c.info.vendedor, hist = c.hist, nivel = UnitLevel("player"),
-      teto = GetMoney(), equipavel = c.info.equipavel, dia = ns.Vendas.PorDia(c.id) }
+      teto = GetMoney(), equipavel = c.info.equipavel, dia = ns.Vendas.PorDia(c.id), guia = ns.Guia.Regra(c.id),
+      varia = c.info.equipavel or select(4, ns.Mercado.Preco(c.id)) or nil }
     local achadas = c.commodity and O.AvaliarMercadoria(anuncios, ctx) or O.AvaliarItem(anuncios, ctx)
     local vale = #achadas == 0
     for _, o in ipairs(achadas) do vale = vale or O.Vale(o, GetMoney()) end
@@ -1226,6 +1256,15 @@ function O.Detalhe(o)
     local base = ("%d outros anúncios e %d scans anteriores"):format(o.outros or 0, o.scans or 0)
     if (o.fora or 0) > 0 then base = base .. (", sem contar %d fora da curva"):format(o.fora) end
     t[4] = o.confianca == "boa" and ("Base: " .. base .. ".") or ("|cffffb060Base fraca: só " .. base .. ". Pode não vender por isso.|r")
+    local g = o.guia
+    if g then
+      t[4] = ("Na região, vende em média por %s, cerca de %s por dia, e %s dos anúncios vendem."):format(ns.Dinheiro(g.venda), ns.Vendas.Numero(g.dia), ns.Guia.Taxa(g))
+      if o.varia then t[4] = t[4] .. " |cffffb060Essa média mistura bônus diferentes.|r"
+      elseif (o.outros or 0) < 3 then t[4] = t[4] .. (" |cffffb060Aqui há só %d outros anúncios para comparar.|r"):format(o.outros or 0) end
+      local n = PorVez(o)
+      if o.qtd > n then t[4] = t[4] .. (" |cffffb060Você está levando mais que a venda estimada de um dia (%s).|r"):format(ns.Milhar(n))
+      elseif o.max > n then t[4] = t[4] .. (" Não sugiro mais de %s: é a venda estimada de um dia."):format(ns.Milhar(n)) end
+    end
   end
   local loja, atrapalha, quantos, limitado = Loja(o)
   local quem = quantos and (quantos == 1 and "1 vendedor do jogo (NPC) vende" or quantos .. " vendedores do jogo (NPC) vendem")
@@ -1247,7 +1286,7 @@ function O.Detalhe(o)
   local naFrente = o.revenda and (parte == 0 or o.revenda == o.revendaFinal) and (o.frente or 0) + parte or 0
   if naFrente > 0 then t[#t + 1] = ("Nesse preço, %s ficam mais baratas na sua frente. São poucas perto do que vem depois."):format(ns.Milhar(naFrente)) end
   local dia = o.revenda and ns.Vendas.PorDia(o.itemID)
-  if dia and o.qtd > dia then t[#t + 1] = "A saída estimada é menor que isso por dia: pode demorar para vender tudo." end
+  if dia and not o.guia and o.qtd > dia then t[#t + 1] = "A saída estimada é menor que isso por dia: pode demorar para vender tudo." end
   if o.custo > GetMoney() then
     local q = o.niveis and o.qtd or 0
     while q > 0 and O.Custo(o.niveis, q) > GetMoney() do q = q - 1 end
@@ -1276,6 +1315,10 @@ function O.Cartao(o)
     dia and { "Saída estimada", "~" .. ns.Vendas.Numero(dia) .. " por dia" } or { "Saída estimada", "ainda não sei", laranja },
     revende,
   }
+  if o.guia then
+    c.quadros[5] = { "Venda média na região", ns.Dinheiro(o.guia.venda) }
+    c.quadros[6] = { "Vendas por dia na região", ns.Guia.Vendas(o.guia) }
+  end
   local t = {}
   if medio then t[1] = ("Preço médio: o do meio entre %d scans. São preços anunciados, não vendas."):format(n)
   elseif o.varia then t[1] = "Este item tem versões com bônus diferentes, então não há um preço médio."
@@ -1284,6 +1327,7 @@ function O.Cartao(o)
   t[2] = ns.Tempo.Frase(o.itemID) or dia and "Saída: o que sumiu entre scans; pode ter vendido, vencido ou sido cancelado." or "Saída estimada: preciso de mais scans em horários diferentes."
   if o.maior then table.insert(t, 1, ("Maior preço agora, cada: %s%s."):format(ns.Dinheiro(o.maior), o.mais and " ou mais" or "")) end
   c.nota = table.concat(t, " ")
+  if o.guia or o.revenda and ns.Guia.Aviso() then c.nota = c.nota .. "\n" .. ns.Guia.Fonte() end
   if o.antiga then c.nota = "|cffffb060Preços de " .. ns.Idade(o.visto) .. ". Confiro de novo antes de comprar.|r\n" .. c.nota end
   return c
 end

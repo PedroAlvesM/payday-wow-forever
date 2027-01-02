@@ -418,7 +418,7 @@ T("oportunidades: abre na hora com a lista salva e avisa que esta atualizando", 
   -- o Linho ficou mais caro que a oportunidade: some; o lance continua e vira novo
   S.faixas[2589] = { { 60, 100 }, { 61, 100 } } S.paginas = { { linha(S, 2589, 20, 900), linha(S, 900, 400, 3) } } local antes = #S.buscas S.evento("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") igual(#ns.Ofertas.lista, n) S.passar(1)
   for _ = 1, 3 do local id = S.buscas[#S.buscas] if #S.buscas > antes then S.evento(id == 900 and "ITEM_SEARCH_RESULTS_UPDATED" or "COMMODITY_SEARCH_RESULTS_UPDATED", id == 900 and S.chave(900) or id) end end
-  for _, o in ipairs(ns.Ofertas.lista) do igual(o.antiga, nil) assert(o.itemID ~= 2589, "sumiu do leilao") end assert(#ns.Ofertas.lista > 0) tem(S.tela(), "Itens baratos agora")
+  for _, o in ipairs(ns.Ofertas.lista) do igual(o.antiga, nil) assert(o.itemID ~= 2589, "sumiu do leilao") end assert(#ns.Ofertas.lista > 0) tem(S.tela(), "Sem os dados de venda do TSM")
 end)
 T("oportunidades: preco antigo nao e comprado; A confere o item primeiro", function()
   local S, ns = novo() ofertas(S, ns) reabrir(S, ns, 1800) ns.Painel.IrPara("ofertas") S.cotou = nil S.passar(0.5) igual(S.mandou, nil, "scan de meia hora serve") tem(S.tela(), "conferindo 1 de")
@@ -542,15 +542,15 @@ T("anunciados: leilao mudo mostra a lista guardada", function()
 end)
 T("abas: LT e RT dao a volta no leilao e pulam as apagadas longe dele", function()
   local S, ns = novo() abrir(S) local P = ns.Painel
-  for _, m in ipairs { "ofertas", "anuncios", "fazer", "achados", "giro", "inicio", "vender" } do S.apertar("PADRTRIGGER") igual(P.Modo(), m) end
-  for _, m in ipairs { "inicio", "giro", "achados", "fazer", "anuncios", "ofertas", "vender" } do S.apertar("PADLTRIGGER") igual(P.Modo(), m) end
+  for _, m in ipairs { "ofertas", "guia", "anuncios", "fazer", "achados", "giro", "inicio", "vender" } do S.apertar("PADRTRIGGER") igual(P.Modo(), m) end
+  for _, m in ipairs { "inicio", "giro", "achados", "fazer", "anuncios", "guia", "ofertas", "vender" } do S.apertar("PADLTRIGGER") igual(P.Modo(), m) end
   S.apertar("PADRSTICK") igual(P.Modo(), "ofertas") S.evento("AUCTION_HOUSE_CLOSED") S.passar(1) S.G.SlashCmdList.PAYDAY("") S.passar(0.1)
-  tem(S.tela(), "Bolsa") igual(P.Modo(), "inicio") for _, m in ipairs { "vender", "anuncios", "fazer", "giro", "inicio" } do S.apertar("PADRTRIGGER") igual(P.Modo(), m) end S.apertar("PADLTRIGGER") igual(P.Modo(), "giro")
+  tem(S.tela(), "Bolsa") igual(P.Modo(), "inicio") for _, m in ipairs { "vender", "guia", "anuncios", "fazer", "giro", "inicio" } do S.apertar("PADRTRIGGER") igual(P.Modo(), m) end S.apertar("PADLTRIGGER") igual(P.Modo(), "giro")
   P.IrPara("ofertas") igual(P.Modo(), "giro") tem(S.falas[#S.falas], "leilão aberto")
 end)
 T("abas: nomes novos, e a frase diz o que cada uma mostra", function()
-  local S, ns = novo() abrir(S) for _, n in ipairs { "Oportunidades\nde compra", "Profissões", "Para seu\npersonagem", "Estatísticas" } do tem(S.tela(), n) end
-  for m, t in pairs { vender = "O que compensa vem primeiro", ofertas = "Itens baratos agora", anuncios = "se o preço ainda está bom", fazer = "Itens que você pode criar", achados = "melhores que os seus", giro = "O que mais sai" } do ns.Painel.IrPara(m) tem(S.tela(), t) end
+  local S, ns = novo() S.G.PaydayGuiaDados = { regiao = "us", quando = S.G.time(), itens = {} } abrir(S) for _, n in ipairs { "Oportunidades\nde compra", "Profissões", "Para seu\npersonagem", "Estatísticas" } do tem(S.tela(), n) end
+  for m, t in pairs { vender = "O que compensa vem primeiro", ofertas = "Itens baratos agora", guia = "Itens que vendem bem", anuncios = "se o preço ainda está bom", fazer = "Itens que você pode criar", achados = "melhores que os seus", giro = "O que mais sai" } do ns.Painel.IrPara(m) tem(S.tela(), t) end
   ns.Painel.IrPara("giro") ns.Painel.Duracao() tem(S.tela(), "O que você já vendeu") S.evento("AUCTION_HOUSE_CLOSED") S.passar(1) S.G.SlashCmdList.PAYDAY("") ns.Painel.IrPara("vender") tem(S.tela(), "dá para vender da sua bolsa")
 end)
 local function cheia(n, altura) -- bolsa com n itens diferentes, numa tela desta altura
@@ -702,7 +702,7 @@ end)
 T("oportunidades: a janela alarga ate o nome caber e volta", function()
   local S, ns = novo() S.tamanho = { 1365, 768 } ofertas(S, ns) local P, o = ns.Painel, ns.Ofertas.lista[1] o.link, o.info.nome = nil, ("n"):rep(48) P.Desenhar()
   local L = P.linhas[1] assert(P.quadro.larg > 900 and P.quadro.larg <= 1365, tostring(P.quadro.larg)) igual(L.larg, P.quadro.larg - 24) assert(L.nome:GetUnboundedStringWidth() <= L.nome.larg, "nome cabe")
-  o.info.nome = ("n"):rep(300) P.Desenhar() assert(P.quadro.larg <= 1365, "nao passa da tela") P.IrPara("vender") igual(P.quadro.larg, 900)
+  o.info.nome = ("n"):rep(300) P.Desenhar() assert(P.quadro.larg <= 1365, "nao passa da tela") P.IrPara("vender") igual(P.quadro.larg, 960)
 end)
 local function comprar(S, id, custo, avulso) S.apertar("PAD1") if avulso then S.evento("ITEM_SEARCH_RESULTS_UPDATED", S.chave(id)) else S.evento("COMMODITY_PRICE_UPDATED", 20, custo) end S.passar(1) S.apertar("PAD1") end
 local function doItem(ns, id) local t = {} for _, o in ipairs(ns.Ofertas.lista) do if o.itemID == id and o.tipo == "comprar" then t[#t + 1] = o end end return t end
@@ -826,7 +826,7 @@ T("abas: passar rapido nao gasta consulta, parar nela procura", function()
   local S, ns = novo() abrir(S) S.passar(2) S.pediuMeus, S.mandou = 0, nil
   for _ = 1, 2 do S.apertar("PADRTRIGGER") S.passar(0.1) end S.apertar("PADLTRIGGER") S.passar(0.1) igual(ns.Painel.Modo(), "ofertas") igual(S.pediuMeus, 0) igual(S.mandou, nil) tem(S.tela(), "Abrindo")
   S.passar(0.15) igual(S.mandou, nil, "a espera conta da ultima troca")
-  S.passar(0.5) igual(S.mandou, "browse") S.apertar("PADRTRIGGER") igual(ns.Painel.Modo(), "anuncios")
+  S.passar(0.5) igual(S.mandou, "browse") S.apertar("PADRTRIGGER") igual(ns.Painel.Modo(), "guia")
 end)
 T("abas: trocar desfaz o que esperava o segundo aperto", function()
   local S, ns = novo() pronto(S) S.evento("ITEM_SEARCH_RESULTS_UPDATED", S.chave(900), nil) S.apertar("PAD1") tem(S.tela(), "confirmar") tem(S.tela(), "cancelar")
@@ -846,7 +846,7 @@ T("dicas: cabem na largura com letra 18 e icone 28", function()
   local S, ns = novo() abrir(S)
   for _, icones in ipairs { false, true } do
     S.G.InputIconTextureSetUtility = icones and { GetNormalActiveInputIconButtonTexture = function() return "x" end } or nil
-    for _, m in ipairs { "vender", "anuncios", "giro", "fazer", "ofertas", "achados" } do for _, l in ipairs { true, false } do
+    for _, m in ipairs { "vender", "anuncios", "giro", "fazer", "guia", "ofertas", "achados" } do for _, l in ipairs { true, false } do
       for _, linha in ipairs { ns.Controle.Dicas({ modo = m, leilao = l, item = true, varios = true }) } do
         local n linha, n = linha:gsub("|A.-|a", "") linha = linha:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         local larg = n * 28 + select(2, linha:gsub("[^\128-\191]", "")) * 10 assert(larg <= 868, m .. ": " .. larg)
@@ -854,7 +854,7 @@ T("dicas: cabem na largura com letra 18 e icone 28", function()
   end
 end)
 T("painel encolhe para caber numa tela baixa", function()
-  local S, ns = novo() abrir(S) igual(S.quadros.PaydayPainel.escala, 1) S.apertar("PAD2") S.tamanho = { 800, 1000 } S.apertar("PADLSTICK") assert(S.quadros.PaydayPainel.escala * 900 <= 800, "largura") S.apertar("PAD2") S.tamanho = { 1000, 500 } S.apertar("PADLSTICK") assert(S.quadros.PaydayPainel.escala * S.quadros.PaydayPainel.altura <= 500)
+  local S, ns = novo() abrir(S) igual(S.quadros.PaydayPainel.escala, 1) S.apertar("PAD2") S.tamanho = { 800, 1000 } S.apertar("PADLSTICK") assert(S.quadros.PaydayPainel.escala * 960 <= 800, "largura") S.apertar("PAD2") S.tamanho = { 1000, 500 } S.apertar("PADLSTICK") assert(S.quadros.PaydayPainel.escala * S.quadros.PaydayPainel.altura <= 500)
 end)
 T("anunciados: scan para a conferencia e ela volta depois", function()
   local S, ns = novo() meus(S, ns) S.pediuMeus = 0 S.apertar("PAD3") igual(ns.Mercado.Varrendo(), nil) igual(S.pediuMeus, 1, "na tela, escanear confere")
@@ -1015,7 +1015,7 @@ T("compras: le a nota do correio e fica com a mais recente", function()
   local S, ns = novo() local U = ns.Compras.Ultima
   S.correio = { { "Tecido de Linho", 1000, 20, 29, 0, 0, 0, tipo = "buyer", id = 2589 }, { "Tecido de Linho", 600, 20, 25, 0, 0, 0, tipo = "buyer", id = 2589 }, { "Anel", 5000, 1, 29, 0, 0, 0, id = 904 } } S.evento("MAIL_INBOX_UPDATE")
   igual(U(2589), 50) igual(select(2, U(2589)), S.G.time() - 86400) igual(U(904), nil, "venda nao e compra") ns.Compras.Registrar(2589, 10, 100, S.G.time()) S.evento("MAIL_INBOX_UPDATE") igual(U(2589), 10)
-  tem(ns.Compras.Frase(2589, 100), "lucro de " .. ns.Dinheiro(85))
+  tem(ns.Compras.Frase(2589, 100), "lucro de " .. ns.Dinheiro(55))
 end)
 local function banco(S, itens, conta)
   S.bancos[0][6] = itens S.bancos[2][15] = conta S.temConta = conta ~= nil S.bancoVisivel = true S.evento("BANKFRAME_OPENED")
@@ -1035,8 +1035,8 @@ T("banco: esvaziar o banco zera; o da conta soma e fica em outro lugar", functio
 end)
 T("banco: na Bolsa fica no fim da lista, como consulta", function()
   local S, ns = novo() S.bolsa[1] = { id = 2447, n = 3 } local P = ns.Painel P.IrPara("vender") tem(S.tela(), "Abra o banco uma vez") banco(S, { { id = 2589, n = 20 }, { id = 2447, n = 4 } })
-  igual(P.linhas[1].item.itemID, 2447) igual(P.linhas[1].item.banco, nil) assert(P.linhas[2].item.banco and P.linhas[3].item.banco) igual(P.linhas[2].rotulo.texto, "NO BANCO") tem(S.tela(), "No fim, o banco.") tem(S.tela(), "Na bolsa\n3") tem(S.tela(), "No banco\n4")
-  P.Mover(1) tem(S.tela(), "não na bolsa") tem(S.tela(), "Banco visto agora há pouco.")
+  igual(P.linhas[1].item.itemID, 2447) igual(P.linhas[1].item.banco, nil) assert(P.linhas[2].item.banco and P.linhas[3].item.banco) igual(P.linhas[2].rotulo.texto, "FALTA ESCANEAR") tem(P.linhas[2].nome.texto, "(no banco)") assert(not P.linhas[1].nome.texto:find("banco", 1, true)) tem(S.tela(), "No fim, o banco.") tem(S.tela(), "Na bolsa\n3") tem(S.tela(), "No banco\n4")
+  P.Mover(1) tem(S.tela(), "Está no banco: para usar") tem(S.tela(), "Banco visto agora há pouco.")
 end)
 T("banco: no leilao nao pode ser anunciado nem gasta consulta", function()
   local S, ns = novo() banco(S, { { id = 2447, n = 9 }, { id = 2589, n = 20 } }) sai(S) pronto(S) local P = ns.Painel local function vai(id) for i, l in ipairs(P.linhas) do if l.item and l.item.banco and l.item.itemID == id then l.scripts.OnClick(l) return i end end error("sem linha") end
@@ -1101,9 +1101,138 @@ T("anunciados: conta as vezes que o item foi anunciado, sem repetir o mesmo anun
   S.meus = { { 3, 2589, 5, 500, 9000 } } S.evento("OWNED_AUCTIONS_UPDATED") igual(A.Vezes(2589), 2) S.meus = { { 1, 2589, 5, 500, 9000 }, { 3, 2589, 5, 500, 9000 } } S.salto = 9000 S.evento("OWNED_AUCTIONS_UPDATED") igual(A.Vezes(2589), 2, "voltou para a lista")
   S.salto = 20000 A.Anunciei(4, { itemID = 2589, qtd = 1, preco = 9, duracao = 1 }) ns.Painel.IrPara("anuncios") tem(S.tela(), "3ª vez anunciado.") S.bolsa[1] = { id = 2589, n = 3 } ns.Painel.IrPara("vender") tem(S.tela(), "Já foi anunciado 3 vezes.") igual(A.Vezes(903), 0)
 end)
+T("banco: mostra o veredito de verdade, e a bolsa cobre a reserva antes", function()
+  local S, ns = novo() abrir(S) escanear(S) S.evento("AUCTION_HOUSE_CLOSED") banco(S, { { id = 2589, n = 20 }, { id = 900, n = 1 } }) local function v(id) for _, g in ipairs(ns.Banco.Lista()) do if g.itemID == id then return g.veredito end end end
+  igual(v(2589).codigo, "anunciar") igual(v(900).codigo, "anunciar") ns.Painel.IrPara("vender") igual(ns.Painel.linhas[1].rotulo.texto, "ANUNCIAR")
+  S.prof[197] = { skillID = 197, name = "Alfaiataria", rank = 50, maxRank = 75 } ns.Profissoes.Reserva = function(u) return u and 30 or 0 end local U = ns.Profissoes.Uso ns.Profissoes.Uso = function(id) if id == 2589 then return { estado = "agora", nome = "Alfaiataria" } end end
+  igual(v(2589).codigo, "guardar") S.bolsa[1] = { id = 2589, n = 30 } igual(v(2589).codigo, "anunciar") igual(v(2589).anunciar, 20) tem(v(2589).motivo, "já tem fora daqui") S.bolsa[1].n = 20 igual(v(2589).anunciar, 10) ns.Profissoes.Uso = U
+end)
+T("pago: media das compras, e a venda tira a mais velha", function()
+  local S, ns = novo() local C, ag = ns.Compras, S.G.time() C.Gastar(2589, "Tecido de Linho", 10, 1000, ag) igual(C.Media(2589), 100) C.Gastar(2589, "Tecido de Linho", 30, 1200, ag) igual(C.Media(2589), 55) igual(select(2, C.Media(2589)), 2)
+  S.correio = { { "Tecido de Linho", 1000, 10, 30, 0, 0, 0, tipo = "buyer", id = 2589 }, { "Tecido de Linho", 600, 15, 29, 570, 0, 30 } } S.evento("MAIL_INBOX_UPDATE") S.evento("MAIL_INBOX_UPDATE")
+  igual(C.Media(2589), 40, "a carta da compra nao conta de novo; sairam os 10 mais velhos e 5 dos outros") igual(ns.char.lotes[2589][1].qtd, 25)
+  S.salto = 7200 S.correio = { { "Tecido de Linho", 500, 5, 30, 0, 0, 0, tipo = "buyer", id = 2589 } } S.evento("MAIL_INBOX_UPDATE") igual(C.Media(2589), 50, "compra fora do Payday entra pela carta") igual(C.Media(903), nil)
+  C.Vendi("Tecido de Linho", 99) igual(C.Media(2589), nil, "vendeu tudo")
+end)
+T("pago: a compra salva antes vira o primeiro lote, sem o que ja vendeu", function()
+  local S, ns = novo() local ag = S.G.time() ns.char.compras = { [2589] = { qtd = 10, total = 1000, quando = ag - 900 }, [903] = { qtd = 4, total = 400, quando = ag - 900 }, [2447] = { qtd = 4, total = 80, quando = ag } }
+  ns.char.vendas.itens = { ["Tecido de Linho"] = { qtd = 4, vezes = 1, recebido = 9, ultima = ag - 10 }, ["Água"] = { qtd = 4, vezes = 1, recebido = 9, ultima = ag - 10 }, ["Botão-da-paz"] = { qtd = 4, vezes = 1, recebido = 9, ultima = ag - 10 } }
+  igual(ns.Compras.Media(2589), 100) igual(ns.char.lotes[2589][1].qtd, 6) igual(ns.Compras.Media(903), nil) igual(ns.Compras.Media(2447), 20, "a venda foi antes da compra")
+end)
+T("pago: a primeira carta lida depois de atualizar nao conta em dobro", function()
+  local S, ns = novo() S.correio = { { "Tecido de Linho", 500, 5, 30, 0, 0, 0, tipo = "buyer", id = 2589 } } S.evento("MAIL_INBOX_UPDATE") igual(#ns.char.lotes[2589], 1) igual(ns.char.lotes[2589][1].qtd, 5)
+end)
+local function decide(ns, x) local d = { classe = 7, vendedor = 10, total = 20, leilao = 100, nivel = 1, reserva = 0, temScan = true } for k, v in pairs(x) do d[k] = v end return ns.Veredito.Decidir(d) end
+T("pago: vender no prejuizo vira ESPERAR, com o minimo que nao perde", function()
+  local S, ns = novo() local r = decide(ns, { pago = 120 }) igual(r.codigo, "esperar") tem(r.motivo, "prejuízo de " .. ns.Dinheiro(25) .. " cada") tem(r.motivo, "a partir de " .. ns.Dinheiro(127))
+  igual(ns.Compras.Minimo(120), 127) assert(math.floor(126 * 0.95) < 120) igual(decide(ns, { pago = 95 }).codigo, "anunciar") igual(decide(ns, {}).codigo, "anunciar", "coletado segue como antes") igual(decide(ns, { pago = 120, leilao = false }).codigo, "esperar")
+  igual(decide(ns, { pago = 120, leilao = false, temScan = false }).codigo, "scan") igual(decide(ns, { pago = 120, vinculado = true }).codigo, "vender") igual(decide(ns, { pago = 120, classe = 12 }).codigo, "guardar") igual(decide(ns, { pago = 120, vendedor = 130 }).codigo, "vender", "o vendedor paga mais")
+  r = decide(ns, { pago = 92, vendedor = 90 }) igual(r.codigo, "anunciar") tem(r.motivo, "no vendedor dá prejuízo") r = decide(ns, { pago = 120, uso = { estado = "agora", nome = "Alquimia" }, reserva = 5 }) igual(r.codigo, "guardar") tem(r.motivo, "a partir de " .. ns.Dinheiro(127))
+  local cobre = S.G.C_AuctionHouse.SupportsCopperValues S.G.C_AuctionHouse.SupportsCopperValues = function() return false end igual(ns.Compras.Minimo(120), 200) S.G.C_AuctionHouse.SupportsCopperValues = cobre
+end)
+T("pago: aparece ESPERAR em Vender, avisa e mesmo assim deixa anunciar", function()
+  local S, ns = novo() S.bolsa[1] = { id = 2589, n = 5 } ns.Compras.Registrar(2589, 5, 1000, S.G.time()) abrir(S) escanear(S) S.passar(0.5) S.faixas[2589] = { { 60, 50 } } S.evento("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+  tem(S.tela(), "ESPERAR") tem(S.tela(), "anuncie a partir de " .. ns.Dinheiro(211)) S.apertar("PAD1") tem(S.tela(), "Vai dar prejuízo.") S.passar(1) S.apertar("PAD1") igual(#S.posts, 1)
+end)
+T("controle: o card mostra a descricao do item, sem janelinha", function()
+  local S, ns = novo() S.descricao = function(id) return { { leftText = "NOME" .. id }, { leftText = "Peito", rightText = "|cffff0000Couro|r" }, { leftText = " " }, { leftText = "+3\nForça" }, { leftText = "Preço de venda", type = 11 } } end
+  S.bolsa[1] = { id = 2589, n = 5 } ns.Painel.IrPara("vender") tem(S.tela(), "Peito Couro · +3 Força") igual(S.pediuDica, "bolsa") assert(not S.tela():find("NOME2589", 1, true)) assert(not S.tela():find("Preço de venda", 1, true)) igual(S.G.GameTooltip.dono, nil)
+  S.controle = false ns.Painel.Desenhar() assert(not S.tela():find("Peito Couro", 1, true), "no mouse ja tem a janelinha") S.controle = true
+  S.descricao = function() return { { leftText = "x" }, { leftText = ("ação "):rep(90) } } end ns.Painel.Desenhar() tem(S.tela(), "ação...") S.descricao = function() return nil end ns.Painel.Desenhar() ofertas(S, ns) S.descricao = function() return { { leftText = "x" }, { leftText = "Uso: cura" } } end ns.Painel.Desenhar() tem(S.tela(), "Uso: cura") igual(S.pediuDica, "link")
+end)
+-- guia: itens = { [id] = { venda média, mercado, taxa, vendas por dia } }
+local function lote(t) local r = {} for i, x in ipairs(t) do r[i] = { id = i, preco = x[1], qtd = x[2], nome = "a" } end return r end
+local function tsm(S, itens, idade) S.G.PaydayGuiaDados = { regiao = "us", quando = S.G.time() - (idade or 0), itens = itens } end
+T("guia: vende com frequencia, e o preco e o menor entre venda media e mercado", function()
+  local S, ns = novo() local R = ns.Guia.Regra igual(R(1), nil, "sem dados nao sei")
+  tsm(S, { { 100, 60, 0.3, 5 }, { 100, 60, 0.29, 50 }, { 100, 60, 0.9, 4.9 }, { 40, 60, 0.5, 19 }, { 40, 0, 0.5, 20 }, { 0, 60, 0.5, 20 } })
+  igual(R(1).preco, 60) igual(R(2), false) igual(R(3), false) igual(R(4).preco, 40) igual(R(4, 20), false) igual(R(5, 20).preco, 40) igual(R(6), false) igual(R(99), false, "o TSM nao conhece")
+  igual(ns.Guia.Alvo(R(1), { 30, 31, 32 }), 31, "aqui custa menos") igual(ns.Guia.Alvo(R(1), { 30 }, true), 60) igual(ns.Guia.Alvo(R(1), nil), 60)
+  S.G.PaydayGuiaDados = { itens = 3 } igual(ns.Guia.Tem(), false, "arquivo estragado")
+end)
+T("guia: a revenda nao passa do preco de venda, e o que vende pouco nao e aposta", function()
+  local _, ns = novo() local A = ns.Ofertas.AvaliarMercadoria local g = { preco = 50, venda = 70, taxa = 0.5, dia = 300 }
+  local o = A(lote(M4), ctx { guia = g })[1] igual(o.revenda, 50) igual(o.ganho, 47 * 20 - 200) igual(o.confianca, "boa", "a venda real vale como base")
+  igual(#A(lote(M4), ctx { hist = { 90, 100, 110 }, guia = false }), 0) igual(#A(lote(M4), ctx { guia = { preco = 12, venda = 12, taxa = 1, dia = 300 } }), 0, "sem lucro na venda media")
+  igual(A(lote { { 10, 20 } }, ctx { guia = g })[1].confianca, "fraca") igual(A(lote { { 1, 200 } }, ctx { guia = g })[1].revenda, 50, "erro de preco grande vale, com venda real")
+  o = ns.Ofertas.AvaliarItem(lote { { 100, 1 }, { 1000, 1 }, { 1100, 1 }, { 1200, 1 } }, ctx { guia = { preco = 400, venda = 400, taxa = 0.5, dia = 9 } })[1] igual(o.revenda, 400) igual(o.confianca, "boa")
+  igual(#ns.Ofertas.AvaliarItem(lote { { 100, 1 }, { 1000, 1 }, { 1100, 1 }, { 1200, 1 } }, ctx { guia = false }), 0)
+  igual(ns.Ofertas.AvaliarItem(lote { { 100, 1 }, { 1000, 1 }, { 1100, 1 }, { 1200, 1 } }, ctx { equipavel = true, varia = true, guia = { preco = 400, venda = 400, taxa = 0.5, dia = 9 } })[1].confianca, "fraca", "bonus misturados")
+  igual(A(lote { { 10, 50 }, { 30, 9 } }, ctx { vendedor = 25, guia = false })[1].confianca, "certo", "o vendedor compra sempre")
+  igual(A(lote { { 45, 100 }, { 60, 100 } }, ctx { hist = { 60, 60 }, uso = "Alfaiataria", falta = 30, guia = false })[1].confianca, "usar")
+end)
+T("guia: nao sugere mais que a venda de um dia, mas deixa escolher", function()
+  local _, ns = novo() local O = ns.Ofertas local function pilha(dia, daqui) local o = { confianca = "boa", niveis = { { preco = 10, qtd = 5 }, { preco = 60, qtd = 95 } }, max = 100, revenda = 90, guia = { preco = 90, venda = 90, taxa = 0.5, dia = dia }, dia = daqui, resto = 0 } O.Sugerir(o, 100000) return o end
+  igual(pilha(200).qtd, 100) local o = pilha(5.9) igual(o.qtd, 5) igual(o.sugerido, 5) igual(pilha(200, 5).qtd, 5, "aqui sai menos") O.Quantidade(o, 1) igual(o.qtd, 10)
+  local t = lote { { 10, 20 }, { 20, 30 }, { 100, 5 }, { 101, 5 }, { 102, 5 } } local g = { preco = 99, venda = 99, taxa = 0.5, dia = 300 } igual(#O.AvaliarMercadoria(t, ctx { guia = g }), 2) g.dia = 30 igual(#O.AvaliarMercadoria(t, ctx { guia = g }), 1, "a 2a faixa passa do dia")
+  o = { confianca = "boa", niveis = { { preco = 10, qtd = 500 } }, max = 500, revenda = 90, guia = { preco = 90, venda = 90, taxa = 0.5, dia = 9 }, resto = 0 } igual(O.Vale(o, 1e6), false, "os 491 que sobram vendem antes")
+end)
+T("guia: o scan so confere o que vende, e o card diz a fonte", function()
+  local S, ns = novo() tsm(S, { [2589] = { 50, 70, 0.6, 400 }, [2447] = { 500, 500, 0.1, 400 } }) ofertas(S, ns) for _, id in ipairs(S.buscas) do assert(id ~= 2447, "vende pouco") end
+  local o = ir(S, ns, "comprar", 2589) igual(o.revenda, 50) tem(S.tela(), "Venda média na região\n" .. ns.Dinheiro(50)) tem(S.tela(), "Vendas por dia na região\n~400") tem(S.tela(), "60% dos anúncios vendem") tem(S.tela(), "Pricing data from TradeSkillMaster") tem(S.tela(), "não do seu servidor") tem(S.tela(), "Itens baratos agora")
+  S, ns = novo() tsm(S, { [2589] = { 50, 70, 0.1, 400 } }) ofertas(S, ns) for _, x in ipairs(ns.Ofertas.lista) do assert(x.itemID ~= 2589) end igual(ns.Ofertas.pouco, 1) ns.Ofertas.lista, ns.Ofertas.mensagem = {}, "Nada." tem(ns.Ofertas.Vazio(), "Deixei de fora 1")
+end)
+T("guia: o que so o TSM acha barato tambem e conferido, sem historico", function()
+  local S, ns = novo() S.dinheiro = 20000 tsm(S, { [2447] = { 50, 70, 0.6, 400 } }) S.faixas[2447] = { { 20, 40 }, { 60, 100 }, { 61, 100 }, { 62, 100 } } abrir(S) S.paginas = { { linha(S, 2447, 20, 340) } }
+  S.G.SlashCmdList.PAYDAY("oportunidades") S.evento("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") S.passar(1) igual(S.buscas[#S.buscas], 2447) S.evento("COMMODITY_SEARCH_RESULTS_UPDATED", 2447) igual(ns.Ofertas.lista[1].qtd, 40) igual(ns.Ofertas.lista[1].revenda, 50)
+end)
+T("guia: equipamento e estoque de varios dias perdem a vez na conferencia", function()
+  local function primeiro(a, b, qa) local S, ns = novo() S.dinheiro = 20000 S.itens[900][3] = 0 S.itens[2447][3] = 0 S.itens[2770][3] = 0 tsm(S, { [a] = { 1000, 1000, 0.6, 10 }, [b] = { 900, 900, 0.6, 10 } }) abrir(S) S.paginas = { { linha(S, a, 100, qa), linha(S, b, 100, 10) } }
+    S.G.SlashCmdList.PAYDAY("oportunidades") S.evento("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") S.passar(1) return S.buscas[1] end
+  igual(primeiro(2447, 2770, 10), 2447) igual(primeiro(900, 2770, 10), 2770, "equipamento") igual(primeiro(2447, 2770, 31), 2770, "sobra estoque")
+end)
+T("guia: lista salva de antes dos dados de venda nao volta", function()
+  local S, ns = novo() ofertas(S, ns) reabrir(S, ns, 60) S.paginas = {} ns.Painel.IrPara("ofertas") local n = #ns.Ofertas.lista
+  S, ns = novo() ofertas(S, ns) reabrir(S, ns, 60) tsm(S, {}) ns.Painel.IrPara("ofertas") igual(#ns.Ofertas.lista, n - 1) for _, o in ipairs(ns.Ofertas.lista) do assert(o.itemID ~= 2589) end
+end)
+T("guia: Vale ficar de olho, longe do leilao, so com o que cabe no ouro", function()
+  local S, ns = novo() S.dinheiro = 20000 tsm(S, { [2589] = { 100, 120, 0.6, 400 }, [2447] = { 100, 100, 0.5, 400 }, [2770] = { 100, 100, 0.5, 19 }, [900] = { 90000, 90000, 0.9, 400 }, [901] = { 100, 100, 0.9, 400 }, [7777] = { 100, 100, 0.9, 400 } })
+  ns.Painel.IrPara("guia") S.passar(0.1) local function ids() local t = {} for _, x in ipairs(ns.Guia.Lista()) do t[#t + 1] = x.itemID end return table.concat(t, " ") end
+  igual(ids(), "2589 2447") tem(S.tela(), "FALTA ESCANEAR") tem(S.tela(), "Pricing data from TradeSkillMaster") local x = ns.Guia.Lista()[1] igual(x.ate, 76) igual(x.qtd, 65) igual(x.lucro, 19 * 65)
+  local d = ns.Mercado.Dados() d.quando = S.G.time() d.preco = { [2589] = 76, [2447] = 77 } ns.Painel.Recarregar() tem(S.tela(), "PARECE BARATO") tem(S.tela(), "ESPERE BAIXAR") S.apertar("PADDDOWN") tem(S.tela(), "espere baixar")
+  d.hist = { [2589] = { 40 } } igual(ns.Guia.Lista()[2].alvo, 40, "o historico daqui limita") d.preco[2447] = nil igual(ids(), "2589", "nao existe neste leilao")
+  ns.db.loja[2589] = 30 igual(ids(), "", "NPC vende") ns.db.opcoes.mostrarNpc = true igual(ids(), "2589") S.apertar("PAD1") tem(S.tela(), "use Oportunidades") S.dinheiro = 303 igual(ids(), "", "passa de 1/4 do ouro")
+end)
+T("guia: o que esta barato agora sobe, e o que esta longe do preco desce", function()
+  local S, ns = novo() S.dinheiro = 20000 tsm(S, { [2589] = { 100, 100, 0.6, 400 }, [2447] = { 100, 100, 0.5, 400 }, [2770] = { 100, 100, 0.4, 400 } })
+  local d = ns.Mercado.Dados() d.quando = S.G.time() d.preco = { [2589] = 300, [2447] = 80, [2770] = 76 }
+  local t = ns.Guia.Lista() igual(t[1].itemID, 2770, "barato agora") igual(t[2].itemID, 2447) igual(t[3].itemID, 2589)
+end)
+T("guia: material antes de equipamento, e no maximo 20", function()
+  local S, ns = novo() S.dinheiro = 20000 S.itens[900][3] = 0 tsm(S, { [900] = { 100, 100, 0.6, 400 }, [2589] = { 100, 100, 0.5, 400 } }) igual(ns.Guia.Lista()[1].itemID, 2589)
+  local t = {} for i = 1, 30 do S.itens[3000 + i] = { "Coisa " .. i, 1, 0, 7, 5, true } t[3000 + i] = { 100, 100, 0.5, 400 } end tsm(S, t) igual(#ns.Guia.Lista(), 20)
+end)
+T("guia: sem os dados ou com eles velhos, a tela avisa", function()
+  local S, ns = novo() ofertas(S, ns) tem(S.tela(), "Sem os dados de venda do TSM") ns.Painel.IrPara("guia") tem(S.tela(), "Atualizar guia") tem(S.tela(), "sem dados de venda")
+  tsm(S, { [2589] = { 100, 120, 0.6, 400 } }, 2 * 86400) igual(ns.Guia.Aviso(), nil) tsm(S, { [2589] = { 100, 120, 0.6, 400 } }, 5 * 86400) ns.Painel.Recarregar() tem(S.tela(), "TSM de há 5 dias") tem(S.tela(), "Linho") igual(#ns.Guia.Lista(), 1, "velho avisa, mas vale")
+end)
+local function avisos(ns) local r = {} for _, i in ipairs(ns.char.retrato.itens) do r[i.nome] = i end return r end
+T("retrato: salva a bolsa e o banco com os mesmos vereditos da tela", function()
+  local S, ns = novo() abrir(S) escanear(S) S.bolsa[1] = { id = 2589, n = 20 } S.bolsa[2] = { id = 901, n = 1 } S.bolsa[3] = { id = 7005, n = 1 } S.evento("AUCTION_HOUSE_CLOSED") S.evento("BAG_UPDATE_DELAYED")
+  igual(ns.char.retrato, nil, "espera juntar") S.passar(6) local r, i = ns.char.retrato, avisos(ns) local v = ns.Veredito.Avaliar(2589, ns.InfoItem(2589), false, 20)
+  igual(#r.itens, 1, "lixo cinza e ferramenta fora") igual(i["Tecido de Linho"].codigo, v.codigo) igual(i["Tecido de Linho"].motivo, v.motivo) igual(i["Tecido de Linho"].qtd, 20) igual(i["Tecido de Linho"].leilao, 60) igual(r.ouro, 100000) igual(r.versao, ns.VERSAO) igual(ns.db.nomes[2589], "Tecido de Linho")
+  S.bancos[0][6] = { { id = 2447, n = 5 } } S.bancoVisivel = true S.evento("BANKFRAME_OPENED") S.evento("BANKFRAME_CLOSED") S.bancoVisivel = false S.passar(6) assert(avisos(ns)["Botão-da-paz"].banco) igual(avisos(ns)["Tecido de Linho"].banco, nil)
+end)
+T("retrato: na saida atualiza, mas bolsa vazia nao apaga o anterior", function()
+  local S, ns = novo() abrir(S) escanear(S) S.bolsa[1] = { id = 2589, n = 20 } S.evento("PLAYER_ENTERING_WORLD") S.passar(6) S.bolsa[1].n = 7 S.evento("PLAYER_LOGOUT") igual(ns.char.retrato.itens[1].qtd, 7)
+  S.bolsa = {} S.evento("PLAYER_LOGOUT") igual(ns.char.retrato.itens[1].qtd, 7, "sem bolsa") S.evento("BAG_UPDATE_DELAYED") S.passar(6) igual(#ns.char.retrato.itens, 0, "jogando, vazia e vazia")
+  S.bolsa[1] = { id = 2589, n = 3 } S.combate = true S.evento("BAG_UPDATE_DELAYED") S.passar(6) igual(#ns.char.retrato.itens, 0, "em combate espera") S.combate = false S.evento("BAG_UPDATE_DELAYED") S.passar(6) igual(ns.char.retrato.itens[1].qtd, 3)
+  ns.Guia.Lista = function() error("quebrou") end ns.LerBolsa = ns.Guia.Lista S.evento("PLAYER_LOGOUT") igual(ns.char.retrato.itens[1].qtd, 3, "erro na saida nao derruba")
+end)
+T("retrato: anuncios e lista de olho, sem trocar a lista da tela", function()
+  local S, ns = novo() tsm(S, { [2589] = { 100, 120, 0.6, 400 } }) S.meus = { { 1, 2589, 10, 600, 7200 } } abrir(S) ns.Painel.IrPara("anuncios") S.evento("OWNED_AUCTIONS_UPDATED") S.passar(1) local tela = ns.Anuncios.lista
+  S.evento("BAG_UPDATE_DELAYED") S.passar(0) ns.Retrato.Tirar() igual(ns.Anuncios.lista, tela, "mesma tabela") local r = ns.char.retrato
+  igual(r.anuncios[1].nome, "Tecido de Linho") igual(r.anuncios[1].codigo, tela[1].r.codigo) igual(r.olho[1].itemID, 2589) igual(r.olho[1].ate, 76) assert(r.olhoQuando)
+end)
+T("venda do que foi comprado guarda o custo, para saber o resultado", function()
+  local S, ns = novo() local function carta(...) S.correio = { { ... } } S.evento("MAIL_INBOX_UPDATE") end
+  ns.Compras.Gastar(2589, "Tecido de Linho", 10, 1000, S.G.time()) carta("Tecido de Linho", 640, 16, 30, 608, 0, 32)
+  local x = ns.char.vendas.itens["Tecido de Linho"] igual(x.comprados, 10) igual(x.custo, 1000) igual(x.recebidoComprados, 380, "so a parte comprada") igual(x.recebido, 608)
+  carta("Botão-da-paz", 100, 5, 30, 95, 0, 5) igual(ns.char.vendas.itens["Botão-da-paz"].custo, nil, "achado no chao nao tem custo")
+end)
 T("todos os comandos rodam", function()
   local S = novo() S.prof[171] = ALQ
-  for _, c in ipairs({ "", "ajuda", "status", "profissoes", "item", "proximo", "anterior", "anunciar", "maispreco", "menosqtd", "duracao", "travar", "achados", "ofertas", "oportunidades", "tempo", "vender", "anunciados", "vendidos", "fazer", "teto 30", "reserva 20", "reserva auto", "reserva", "comparar", "arvore 2", "arvore auto", "aviso", "aviso 10", "aviso desligar", "aviso auto", "auto", "reserva 20", "xyz", "" }) do S.G.SlashCmdList.PAYDAY(c) end
+  for _, c in ipairs({ "", "ajuda", "status", "profissoes", "item", "proximo", "anterior", "anunciar", "maispreco", "menosqtd", "duracao", "travar", "achados", "ofertas", "oportunidades", "tempo", "vender", "anunciados", "vendidos", "guia", "fazer", "teto 30", "reserva 20", "reserva auto", "reserva", "comparar", "arvore 2", "arvore auto", "aviso", "aviso 10", "aviso desligar", "aviso auto", "auto", "reserva 20", "xyz", "" }) do S.G.SlashCmdList.PAYDAY(c) end
   for _, a in ipairs({ "painel", "escanear", "item", "proximo", "anterior", "anunciar" }) do S.G.PaydayAcao(a) end
 end)
 return ok .. " passaram, " .. #falhas .. " falharam\n" .. table.concat(falhas, "\n")

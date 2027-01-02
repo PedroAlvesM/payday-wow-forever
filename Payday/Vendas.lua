@@ -125,8 +125,14 @@ local function LerCorreio()
       if V.CartaNova(vendas.vistas, vez, k, fim) then
         -- O dinheiro da carta traz o depósito de volta, que não é venda.
         local recebido = dinheiro and dinheiro > 0 and dinheiro - (deposito or 0) or valor - (taxa or 0)
+        local comprados, custo = ns.Compras.Vendi(nome, qtd) -- antes de somar a venda
         local x = vendas.itens[nome] or { qtd = 0, vezes = 0, recebido = 0 }
         x.qtd, x.vezes, x.recebido, x.ultima = x.qtd + qtd, x.vezes + 1, x.recebido + math.max(0, recebido), agora
+        -- O resultado de verdade só existe para o que foi comprado.
+        if comprados > 0 then
+          x.comprados, x.custo = (x.comprados or 0) + comprados, (x.custo or 0) + custo
+          x.recebidoComprados = (x.recebidoComprados or 0) + math.max(0, recebido) * comprados / qtd
+        end
         vendas.itens[nome] = x
       end
     end

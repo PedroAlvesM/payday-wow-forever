@@ -75,20 +75,25 @@ end
 
 -- Linhas para o fim da lista da bolsa. Só consulta: não têm lugar na bolsa, então nada aqui pode ser anunciado.
 function B.Lista()
-  local lista = {}
+  local lista, ja = {}, {}
   for n, b in ipairs(Guardados()) do
     for _, i in ipairs(b and b.itens or {}) do
       local info = ns.InfoItem(i.link or i.itemID)
       if info and not ns.LixoIgnorado(i.itemID, info.qualidade) and ns.Veredito.Vendavel(i.itemID, info, i.preso) then
-        local v = ns.Veredito.Avaliar(i.itemID, info, i.preso, i.qtd)
+        -- A bolsa já cobre a reserva da profissão primeiro; o banco, o que faltar.
+        local tem = ja[i.itemID] or C_Item.GetItemCount(i.itemID) or 0
+        ja[i.itemID] = tem + i.qtd
+        local v = ns.Veredito.Avaliar(i.itemID, info, i.preso, i.qtd, tem)
+        v.motivo = v.motivo .. (n == 2 and "\nEstá no banco da conta" or "\nEstá no banco") .. ": para usar, vender ou anunciar, retire de lá antes."
         lista[#lista + 1] = { chave = "banco:" .. n .. ":" .. (info.equipavel and i.link or i.itemID) .. (i.preso and ":v" or ""),
-          itemID = i.itemID, link = i.link, info = info, vinculado = i.preso or false, total = i.qtd, banco = b.quando,
-          veredito = { codigo = "banco", leilao = v.leilao, quando = v.quando, vendedor = v.vendedor,
-            motivo = (n == 2 and "Está no banco da conta" or "Está no banco") .. ", não na bolsa. Para usar, vender ou anunciar, retire de lá antes." } }
+          itemID = i.itemID, link = i.link, info = info, vinculado = i.preso or false, total = i.qtd, banco = b.quando, veredito = v }
       end
     end
   end
+  local ordem = ns.Veredito.ORDEM
   table.sort(lista, function(a, b)
+    local oa, ob = ordem[a.veredito.codigo], ordem[b.veredito.codigo]
+    if oa ~= ob then return oa < ob end
     local va = (a.veredito.leilao or a.info.vendedor) * a.total
     local vb = (b.veredito.leilao or b.info.vendedor) * b.total
     if va ~= vb then return va > vb end

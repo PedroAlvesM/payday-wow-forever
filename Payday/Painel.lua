@@ -4,7 +4,7 @@ local _, ns = ...
 local P = {}
 ns.Painel = P
 
-local LARGURA, ALTURA = 900, 32 -- do painel; de cada linha
+local LARGURA, ALTURA = 960, 32 -- do painel; de cada linha
 local larga = LARGURA -- em Oportunidades a janela alarga até o nome do item caber
 local NOME = 520 -- espaço do nome do item na linha; em Oportunidades depende das colunas (ver Colunas)
 -- A lista cresce de 8 até 20 linhas, conforme os itens e a tela. O card do item fica preso embaixo.
@@ -23,7 +23,7 @@ local pendente    -- o jogo pediu confirmação extra (aviso de manutenção)
 local mensagem
 local chegando    -- passou para esta aba pelo controle e ainda não parou nela
 local mexeu       -- o jogador já escolheu uma linha; antes disso, a lista de anúncios fica no topo
-local modo = "inicio" -- inicio | vender | achados | ofertas | anuncios | giro | fazer (uma aba para cada)
+local modo = "inicio" -- inicio | vender | achados | ofertas | guia | anuncios | giro | fazer (uma aba para cada)
 function P.Modo() return modo end
 
 ---------------------------------------------------------------- janela
@@ -69,7 +69,7 @@ fechar:SetPoint("TOPRIGHT", 0, 0)
 fechar:SetScript("OnClick", function() P.Fechar() end)
 
 -- Mouse em cima da linha: a janelinha do jogo, com o nome completo e os detalhes do item.
--- No controle, o card do item escolhido já faz esse papel.
+-- No controle, a descrição vai dentro do card (ver Descricao): ao lado, cobriria a lista numa tela pequena.
 local function Mostrar(l)
   local g = l.item
   local link = g and (g.link and g.link:find("item:") and g.link or g.info.link)
@@ -123,6 +123,7 @@ P.cabecalho = cabecalho
 local COLUNAS = {
   vender = { "Item e quantidade", "Leilão, cada", "Sugestão" },
   ofertas = { "Quantidade e item", "", "Lucro estimado", "Preço, cada", "Você paga", "Média, cada", "Vender, cada", "Você recebe", "Saída estimada" },
+  guia = { "Item que vende bem", "", "Situação", "Menor preço", "Compre até", "Vende por", "Vendas por dia", "Anúncios que vendem" },
   leilao = { "Item e quantidade", "", "Sugestão", "Menor preço", "Mediana", "Maior preço", "Valor sugerido" }, -- Vender, no leilão
   anuncios = { "Item e quantidade", "Seu preço, cada", "Situação" },
   fazer = { "Item que você cria", "Lucro por vez", "Compensa?" },
@@ -151,9 +152,10 @@ local function Medir(t, texto)
 end
 local function NomeDaOferta(o) return ns.Ofertas.Quantos(o) .. (o.link or o.info.nome) end
 -- As abas com vários valores por linha; nas outras, nil.
-local function VariosValores() return modo == "ofertas" and "ofertas" or modo == "vender" and ns.Mercado.aberto and "leilao" or nil end
+local function VariosValores() return (modo == "ofertas" or modo == "guia") and modo or modo == "vender" and ns.Mercado.aberto and "leilao" or nil end
 local function ValoresDaLinha(g)
   if modo == "ofertas" then return ns.Ofertas.Valores(g) end
+  if modo == "guia" then return ns.Guia.Valores(g) end
   local v, salvo = ns.Mercado.Vivo(g), g.veredito.leilao
   salvo = salvo and ns.Dinheiro(salvo) or "sem preço"
   if g.banco and not (v and v.menor) then return { salvo, "-", "-", "-" } end
@@ -165,7 +167,7 @@ local function ValoresDaLinha(g)
 end
 local function NomeDaLinha(g)
   if modo == "ofertas" then return NomeDaOferta(g) end
-  return (g.link or g.info.nome) .. (g.total > 1 and " x" .. g.total or "")
+  return (g.link or g.info.nome) .. (g.total > 1 and " x" .. g.total or "") .. (g.banco and " |cff99bff2(no banco)|r" or "")
 end
 local cartao
 local function Alargar(l)
@@ -198,7 +200,7 @@ local function Colunas()
   local antes = table.concat(medidas, " ")
   for _, o in ipairs(lista) do
     for n, texto in ipairs(ValoresDaLinha(o)) do medidas[n] = math.max(medidas[n], Medir(regua[1], texto)) end
-    medidas[7] = math.max(medidas[7], Medir(regua[1], qual == "ofertas" and ns.Ofertas.Rotulo(o) or ns.Veredito.ROTULO[o.veredito.codigo][1]))
+    medidas[7] = math.max(medidas[7], Medir(regua[1], qual == "ofertas" and ns.Ofertas.Rotulo(o) or qual == "guia" and ns.Guia.ROTULO[o.codigo][1] or ns.Veredito.ROTULO[o.veredito.codigo][1]))
     medidas[8] = math.max(medidas[8], Medir(regua[3], NomeDaLinha(o)))
   end
   if not nova and antes == table.concat(medidas, " ") then return end
@@ -280,10 +282,12 @@ cartao.faixa:SetPoint("TOPLEFT")
 cartao.faixa:SetPoint("BOTTOMLEFT")
 cartao.faixa:SetWidth(4)
 cartao.icone = cartao:CreateTexture(nil, "ARTWORK")
-cartao.icone:SetSize(30, 30)
-cartao.icone:SetPoint("TOPLEFT", 14, -9)
+cartao.icone:SetSize(36, 36)
+cartao.icone:SetPoint("TOPLEFT", 12, -6)
 cartao.nome = Texto(cartao, "GameFontHighlight", "TOPLEFT", 54, -15, 600, "LEFT", 17)
 cartao.nome:SetWordWrap(false)
+cartao.descricao = Texto(cartao, "GameFontHighlight", "TOPLEFT", 14, -48, LARGURA - 52, "LEFT", 13)
+cartao.descricao:SetTextColor(0.72, 0.82, 0.95)
 cartao.frase = Texto(cartao, "GameFontHighlight", "TOPLEFT", 14, -48, LARGURA - 52, "LEFT", 15)
 cartao.frase:SetSpacing(3)
 cartao.selo = Texto(cartao, "GameFontHighlight", "TOPRIGHT", -12, -16, 196, "RIGHT", 15)
@@ -342,6 +346,7 @@ local ICONES = "Interface\\Icons\\"
 -- A largura acompanha o nome, mais uma folga igual para todas; o \n quebra os nomes longos em duas linhas.
 local ABAS = {
   { "inicio", "Início", "INV_Misc_Book_09", 52 }, { "vender", "Vender", "INV_Misc_Coin_02", 78 }, { "ofertas", "Oportunidades\nde compra", "INV_Misc_Bag_10_Blue", 122 },
+  { "guia", "Vale ficar\nde olho", "INV_Misc_Eye_01", 76 },
   { "anuncios", "Anunciados", "INV_Misc_Note_01", 100 }, { "fazer", "Profissões", "Trade_BlackSmithing", 92 },
   { "achados", "Para seu\npersonagem", "INV_Misc_Spyglass_03", 106 }, { "giro", "Estatísticas", "INV_Misc_Coin_17", 98 },
 }
@@ -351,6 +356,7 @@ local EXPLICA = {
   vender = "O que dá para vender da sua bolsa, com o preço sugerido. O que compensa vem primeiro.",
   bolsa = "O que dá para vender da sua bolsa e o que fazer com cada item.",
   ofertas = "Itens baratos agora, para revender com lucro ou usar na sua profissão.",
+  guia = "Itens que vendem bem na região e cabem no seu ouro. Compre quando o preço cair.",
   anuncios = "O que você está vendendo agora e se o preço ainda está bom.",
   fazer = "Itens que você pode criar com as suas profissões e quanto cada um rende.",
   achados = "Equipamentos melhores que os seus, por um preço que cabe no seu bolso.",
@@ -361,7 +367,7 @@ local function Disponivel(alvo) return ns.Mercado.aberto or (alvo ~= "ofertas" a
 local abas, abaX = {}, 47
 for i, a in ipairs(ABAS) do
   local b = CreateFrame("Button", nil, f)
-  local larga = a[4] + 20
+  local larga = a[4] + 16
   b:SetSize(larga, 58)
   b:SetPoint("TOPLEFT", abaX, -40)
   abaX = abaX + larga + 2
@@ -399,7 +405,7 @@ local abaDepois = Texto(f, "GameFontHighlight", "TOPLEFT", LARGURA - 44, -58, 34
 local botoes = {}
 for i, b in ipairs({
   { "Confirmar", nil, { vender = "Anunciar", anuncios = "Retirar", ofertas = "Comprar", achados = "Favorito" } },
-  { "Escanear", nil, { inicio = "Escanear", vender = "Escanear", anuncios = "Conferir", giro = "Escanear", fazer = "Escanear", ofertas = "Escanear", achados = "Procurar" } },
+  { "Escanear", nil, { inicio = "Escanear", vender = "Escanear", anuncios = "Conferir", giro = "Escanear", fazer = "Escanear", guia = "Escanear", ofertas = "Escanear", achados = "Procurar" } },
   { "Preco", -1, { vender = "Preço -" } }, { "Preco", 1, { vender = "Preço +" } },
   { "Quantidade", -1, { vender = "Qtd -", ofertas = "Qtd -" } }, { "Quantidade", 1, { vender = "Qtd +", ofertas = "Qtd +" } },
   { "Quantidade", 1, { giro = "Mudar ordem" }, true },
@@ -418,10 +424,10 @@ local function Escolhido() return lista[indice] end
 
 -- O que você pagou e o que sobra vendendo a este preço.
 local function PorCompra(c, id, preco)
-  local pago = ns.Compras.Ultima(id)
+  local nome, pago = ns.Compras.Pago(id)
   if not pago then return end
   local t, r = c.quadros, ns.Compras.Resultado(id, preco)
-  t[#t + 1] = { "Última compra, cada", ns.Dinheiro(pago) }
+  t[#t + 1] = { nome .. ", cada", ns.Dinheiro(pago) }
   if r then t[#t + 1] = { r < 0 and "Prejuízo, cada" or "Lucro, cada", ns.Dinheiro(math.abs(r)), r < 0 and { 1, 0.4, 0.4 } or { 0.45, 0.90, 0.45 } } end
 end
 
@@ -430,6 +436,7 @@ local function DadosDoCartao(g)
   if modo == "anuncios" then return ns.Anuncios.Cartao(g) end
   if modo == "fazer" then return ns.Fabrica.Cartao(g) end
   if modo == "ofertas" then return ns.Ofertas.Cartao(g) end
+  if modo == "guia" then return ns.Guia.Cartao(g) end
   if modo ~= "vender" then
     local tela = modo == "achados" and ns.Achados or ns.Vendas
     local nome, resto = tela.Detalhe(g):match("^([^\n]*)\n?(.*)$")
@@ -473,6 +480,29 @@ local function DadosDoCartao(g)
   return c
 end
 
+-- A descrição do jogo para o item escolhido, numa linha corrida: o controle não tem a janelinha do mouse.
+local DESCRICAO = 230 -- letras: umas duas linhas do card
+local function Descricao(g)
+  local api = rawget(_G, "C_TooltipInfo")
+  local link = g.link and g.link:find("item:") and g.link or g.info.link
+  if not api or not link or not ns.ModoControle() then return "" end
+  local naBolsa = g.bolsa and C_Container.GetContainerItemInfo(g.bolsa, g.espaco)
+  local dados
+  if naBolsa and naBolsa.itemID == g.itemID then dados = api.GetBagItem(g.bolsa, g.espaco) else dados = api.GetHyperlink(link) end
+  local tipos, t = Enum.TooltipDataLineType or {}, {}
+  for i, l in ipairs(dados and dados.lines or {}) do
+    local texto, direita = l.leftText, l.rightText
+    local secreto = issecretvalue and (issecretvalue(texto) or issecretvalue(direita))
+    -- A 1ª linha é o nome, e o preço do vendedor já está nos quadros.
+    if i > 1 and not secreto and texto and texto:find("%S") and not (l.type and l.type == tipos.SellPrice) then
+      t[#t + 1] = (texto .. (direita and direita ~= "" and " " .. direita or "")):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""):gsub("%s+", " ")
+    end
+  end
+  local tudo = table.concat(t, " · ")
+  if #tudo <= DESCRICAO then return tudo end
+  return (tudo:sub(1, DESCRICAO):gsub("%s%S*$", "")) .. "..."
+end
+
 local function DesenharCartao(g)
   cartao:SetShown(g ~= nil)
   local c = g and DadosDoCartao(g) or { nome = "", frase = "" }
@@ -482,6 +512,9 @@ local function DesenharCartao(g)
   cartao.nome:SetText(c.nome)
   cartao.selo:SetText(c.selo or "")
   cartao.selo:SetTextColor(cor[1], cor[2], cor[3])
+  local descricao = g and Descricao(g) or ""
+  cartao.descricao:SetText(descricao)
+  cartao.frase:SetPoint("TOPLEFT", 14, -48 - (descricao ~= "" and cartao.descricao:GetStringHeight() + 6 or 0))
   cartao.frase:SetText(c.frase)
   for i, quadro in ipairs(cartao.quadros) do
     quadro:SetPoint("TOPLEFT", cartao.frase, "BOTTOMLEFT", ((i - 1) % 4) * 213, -8 - math.floor((i - 1) / 4) * 44)
@@ -509,7 +542,8 @@ local function Arrumar(g)
     local quadros = 0
     for i, quadro in ipairs(cartao.quadros) do if quadro:IsShown() then quadros = math.ceil(i / 4) end end
     local nota = (cartao.nota:GetText() or "") ~= "" and (cartao.nota:GetStringHeight() or 0) + 6 or 0
-    card = math.max(CARTAO, 48 + (cartao.frase:GetStringHeight() or 0) + 8 + quadros * 44 + nota + fundo + 8)
+    local descricao = (cartao.descricao:GetText() or "") ~= "" and cartao.descricao:GetStringHeight() + 6 or 0
+    card = math.max(CARTAO, 48 + descricao + (cartao.frase:GetStringHeight() or 0) + 8 + quadros * 44 + nota + fundo + 8)
     cartao:SetHeight(card)
   end
   visiveis = math.max(3, math.min(LINHAS_MAX, math.floor((altura - TOPO - 8 - BASE - math.max(card, CARTAO)) / ALTURA)))
@@ -527,7 +561,7 @@ end
 function P.Desenhar()
   if not f:IsShown() then return end
   local M, v = ns.Mercado, ns.Mercado.Varrendo()
-  titulo:SetText(modo == "inicio" and "Payday" or modo == "fazer" and "Payday: itens que você pode criar" or modo == "anuncios" and "Payday: itens anunciados" or modo == "giro" and ns.Vendas.Titulo() or modo == "achados" and "Payday: para seu personagem" or modo == "ofertas" and "Payday: oportunidades de compra" or M.aberto and "Payday: o que você pode vender" or "Payday: sua bolsa")
+  titulo:SetText(modo == "inicio" and "Payday" or modo == "guia" and "Payday: vale ficar de olho" or modo == "fazer" and "Payday: itens que você pode criar" or modo == "anuncios" and "Payday: itens anunciados" or modo == "giro" and ns.Vendas.Titulo() or modo == "achados" and "Payday: para seu personagem" or modo == "ofertas" and "Payday: oportunidades de compra" or M.aberto and "Payday: o que você pode vender" or "Payday: sua bolsa")
   local filtra = modo == "ofertas"
   filtro:SetShown(filtra)
   filtro.texto:SetShown(filtra)
@@ -537,7 +571,7 @@ function P.Desenhar()
     filtro:SetChecked(ns.db.opcoes.mostrarNpc and true or false)
     filtro.texto:SetText("Mostrar itens vendidos por NPCs" .. (n > 0 and " (" .. n .. ")" or ""))
   end
-  explica:SetText(modo == "ofertas" and ns.Ofertas.Frase() or EXPLICA[modo == "vender" and not M.aberto and "bolsa" or modo == "giro" and ns.Vendas.minhas and "vendas" or modo]
+  explica:SetText(modo == "ofertas" and ns.Ofertas.Frase() or (modo == "ofertas" or modo == "guia") and ns.Guia.Aviso() or EXPLICA[modo == "vender" and not M.aberto and "bolsa" or modo == "giro" and ns.Vendas.minhas and "vendas" or modo]
     .. (modo ~= "vender" and "" or ns.Banco.Quando() and " No fim, o banco." or " Abra o banco uma vez para eu guardar o que há lá."))
   if modo == "achados" then
     idade:SetText(ns.Achados.Situacao())
@@ -547,6 +581,8 @@ function P.Desenhar()
     idade:SetText(ns.Vendas.Situacao())
   elseif modo == "fazer" then
     idade:SetText(ns.Fabrica.Situacao())
+  elseif modo == "guia" and not v then
+    idade:SetText(ns.Guia.Situacao())
   elseif modo == "ofertas" then
     idade:SetText("seu ouro: " .. ns.Dinheiro(GetMoney()) .. "   " .. ns.Ofertas.Situacao())
   elseif v then
@@ -566,6 +602,7 @@ function P.Desenhar()
         or ns.Achados.mensagem or "Escaneie para procurar equipamento melhor que o seu.")
     elseif modo == "anuncios" then vazio:SetText(ns.Anuncios.Vazio())
     elseif modo == "fazer" then vazio:SetText(ns.Fabrica.Vazio())
+    elseif modo == "guia" then vazio:SetText(ns.Guia.Vazio())
     elseif modo == "giro" then vazio:SetText(ns.Vendas.Vazio())
     elseif modo == "ofertas" then
       vazio:SetText(ns.Ofertas.Ocupado() and "Procurando o que está barato e cabe no seu bolso. Leva até uns minutos."
@@ -623,6 +660,11 @@ function P.Desenhar()
       if modo == "fazer" then
         local a = ns.Fabrica.ROTULO[g.codigo]
         l.preco:SetText(g.lucro and ns.Fabrica.Valor(g.lucro) or "?")
+        l.rotulo:SetText(a[1])
+        l.rotulo:SetTextColor(a[2], a[3], a[4])
+      end
+      if modo == "guia" then
+        local a = ns.Guia.ROTULO[g.codigo]
         l.rotulo:SetText(a[1])
         l.rotulo:SetTextColor(a[2], a[3], a[4])
       end
@@ -783,7 +825,7 @@ function Completar()
 end
 
 ---------------------------------------------------------------- lista
-local NO_LEILAO = { anunciar = 1, scan = 2, vender = 3, nada = 4, guardar = 5, equipar = 6 }
+local NO_LEILAO = { anunciar = 1, scan = 2, vender = 3, nada = 4, esperar = 5, guardar = 6, equipar = 7 }
 function P.Recarregar()
   if not ns.db then return end
   if modo == "inicio" then
@@ -791,9 +833,9 @@ function P.Recarregar()
     P.Desenhar()
     return
   end
-  if modo == "giro" or modo == "anuncios" or modo == "fazer" then
+  if modo == "giro" or modo == "anuncios" or modo == "fazer" or modo == "guia" then
     local antes = Escolhido()
-    lista = modo == "giro" and ns.Vendas.Lista() or modo == "fazer" and ns.Fabrica.Lista() or ns.Anuncios.Lista()
+    lista = modo == "giro" and ns.Vendas.Lista() or modo == "fazer" and ns.Fabrica.Lista() or modo == "guia" and ns.Guia.Lista() or ns.Anuncios.Lista()
     if modo == "anuncios" and not mexeu then indice, antes = 1, nil end
     for i, g in ipairs(lista) do
       if antes and g.chave == antes.chave then indice = i break end
@@ -1104,8 +1146,8 @@ end
 
 -- 1º aperto: arma e mostra o que vai ser anunciado. 2º aperto: anuncia.
 function P.Confirmar()
-  if modo == "giro" or modo == "fazer" or modo == "inicio" then
-    mensagem = modo == "inicio" and "Escolha uma aba para comprar ou vender." or modo == "fazer" and "Para fazer o item, abra a janela da profissão." or "Esta tela só mostra as vendas."
+  if modo == "giro" or modo == "fazer" or modo == "inicio" or modo == "guia" then
+    mensagem = modo == "guia" and "Esta lista é para ficar de olho. Para comprar, use Oportunidades de compra." or modo == "inicio" and "Escolha uma aba para comprar ou vender." or modo == "fazer" and "Para fazer o item, abra a janela da profissão." or "Esta tela só mostra as vendas."
     P.Desenhar()
     return
   end

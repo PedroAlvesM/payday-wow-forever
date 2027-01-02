@@ -77,6 +77,7 @@ function acoes.anunciados() ns.Painel.TrocarModo("anuncios") end
 function acoes.vendidos() ns.Painel.TrocarModo("giro") end
 function acoes.vender() ns.Painel.TrocarModo("vender") end
 function acoes.tempo() for _, t in ipairs(ns.Tempo.Relatorio()) do ns.Diga(t) end end
+function acoes.guia() ns.Painel.TrocarModo("guia") end
 function acoes.fazer() ns.Painel.TrocarModo("fazer") end
 
 -- /payday teto 30: achados custam no máximo 30% do seu dinheiro
@@ -127,7 +128,7 @@ function acoes.aviso(resto)
 end
 
 function acoes.ajuda()
-  ns.Diga("/payday abre o painel. Também: escanear, item, anunciar, proximo, anterior, maispreco, menospreco, maisqtd, menosqtd, duracao, profissoes, status, auto, reserva auto, reserva 40, travar, aviso 10 (pratas), aviso auto, aviso desligar, achados, oportunidades, anunciados, vendidos, fazer, vender, tempo, teto 50, comparar, arvore 1/2/3/auto.")
+  ns.Diga("/payday abre o painel. Também: escanear, item, anunciar, proximo, anterior, maispreco, menospreco, maisqtd, menosqtd, duracao, profissoes, status, auto, reserva auto, reserva 40, travar, aviso 10 (pratas), aviso auto, aviso desligar, achados, oportunidades, guia, anunciados, vendidos, fazer, vender, tempo, teto 50, comparar, arvore 1/2/3/auto.")
 end
 
 local function Executar(nome, resto)

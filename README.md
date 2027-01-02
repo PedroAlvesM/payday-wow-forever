@@ -2,7 +2,7 @@
 
 An addon for World of Warcraft Forever (interface 16001) that tells you what your loot is worth. It shows the auction house and vendor price of each item in your bags, gives a verdict, and helps you list items, all from a controller.
 
-> **Status (December 28, 2026): version 0.9.30.** Browsing and selling at the auction house with a controller has been tried in the game. The tabs, crafting profit, material estimates, gear comparison, finds, buying opportunities, cancelling and sales tracking still need testing there. The logic passes automated tests against a simulated game client. Expect rough edges.
+> **Status (January 1, 2027): version 0.9.33.** Browsing and selling at the auction house with a controller has been tried in the game. The tabs, crafting profit, material estimates, gear comparison, finds, buying opportunities, the buying guide, cancelling and sales tracking still need testing there. The logic passes automated tests against a simulated game client. Expect rough edges.
 
 **The addon's interface and commands are in Brazilian Portuguese.** This page explains them in English.
 
@@ -15,9 +15,10 @@ An addon for World of Warcraft Forever (interface 16001) that tells you what you
 - **Gear comparison** between items in your bags and what you are wearing, based on your class and talents.
 - **Finds:** gear on the auction house that beats yours and fits your budget.
 - **Buying opportunities:** items priced low enough to resell or use in your profession. You can buy or bid, and you confirm every purchase.
+- **Buying guide:** with optional data from TradeSkillMaster, opportunities are limited to items that really sell, and a watch list shows what is worth buying when the price drops.
 - **Listed items:** your auctions compared with today's market, with advice on whether to keep or cancel each one.
 - **Best sellers:** an estimate of what sells most on the auction house, plus your own real sales.
-- **Controller support** for every action in the panel, with no typing.
+- **Controller support** for every action in the panel, with no typing. With a controller, the card shows the game's description of the selected item.
 
 ## Verdicts
 
@@ -26,6 +27,7 @@ An addon for World of Warcraft Forever (interface 16001) that tells you what you
 | **EQUIPAR** | Equip it | It scores better than what you are wearing, and you can use it now |
 | **ANUNCIAR** | List it | After the 5% auction cut, it pays at least 20% more than a vendor, and the total gain is above 10 copper per character level |
 | **GUARDAR** | Keep it | You need it to level a profession (see below), or it is a tool, a recipe or a quest item |
+| **ESPERAR** | Wait | You bought it, and selling now would lose money. It shows the lowest listing price that gets back what you paid, after the auction cut. You can still list it |
 | **PODE VENDER** | Safe to vendor | The auction house isn't worth it, or the item is bound to you |
 
 You may also see **FALTA ESCANEAR** (no prices yet, run a scan) and **NÃO TEM VENDA** (vendors don't buy it and it has no worthwhile auction price).
@@ -44,13 +46,14 @@ To keep a fixed amount instead, use `/payday reserva 20`. `/payday reserva auto`
 
 ## Controller
 
-The panel opens on its own at the auction house. It has seven tabs:
+The panel opens on its own at the auction house. It has eight tabs:
 
 | Tab | What it shows |
 |---|---|
 | **Início** | The first screen: what you spent, what you earned and your profit at the auction house |
-| **Vender** | Everything in your bags that can be listed, with the ones worth it first and the ones to keep last. Away from the auction house it is called **Bolsa** and also includes what only a vendor buys. Items nobody buys and profession tools are left out. What was in your bank the last time you opened it comes at the end, marked **NO BANCO**: it can't be listed until you take it out |
+| **Vender** | Everything in your bags that can be listed, with the ones worth it first and the ones to keep last. Away from the auction house it is called **Bolsa** and also includes what only a vendor buys. Items nobody buys and profession tools are left out. What was in your bank the last time you opened it comes at the end with its own verdict, marked "no banco" (in the bank): it can't be listed until you take it out |
 | **Oportunidades de compra** | Items that are cheap right now, only at the auction house |
+| **Vale ficar de olho** | Items that sell well in your region and fit your gold, with the highest price worth paying. Needs the [guide data](#buying-guide) |
 | **Anunciados** | Your current auctions |
 | **Profissões** | What you can craft with your professions and how much each item earns |
 | **Para seu personagem** | Affordable gear that is better than yours, only at the auction house |
@@ -80,7 +83,7 @@ At the auction house, open the **Para seu personagem** tab or run `/payday achad
 
 ## Buying opportunities
 
-Open the **Oportunidades de compra** tab at the auction house or run `/payday oportunidades`. After each full scan, the addon looks for items listed below their vendor price or well below the price seen in earlier scans, then checks up to 40 of them live. This includes cheap materials such as cloth, but never gray items. The tab opens right away with your last list, says how old it is, and corrects each item as it is checked again. An old price can't be bought before it is checked.
+Open the **Oportunidades de compra** tab at the auction house or run `/payday oportunidades`. After each full scan, the addon looks for items listed below their vendor price or well below the price seen in earlier scans, then checks up to 40 of them live (60 with the [buying guide](#buying-guide) data). This includes cheap materials such as cloth, but never gray items. The tab opens right away with your last list, says how old it is, and corrects each item as it is checked again. An old price can't be bought before it is checked.
 
 When it makes sense to stop at more than one price, the item shows up once for each of them, cheapest first, with its own total, resale price and profit. The game always sells the cheapest units first, so a line marked "até" (up to) also includes the cheaper ones, and the card says how many at each price. Items sold one by one show how many there are at that price ("1 de 10"). Prices that leave no room for profit aren't listed. A line that costs more than your gold still shows up, with the total in red and how many you can buy today, as long as you can afford at least one unit. The addon only suggests how much to spend; you choose. The suggested selling price looks at quantities: when only a few units are cheaper (up to 5% of everything listed), it skips them and goes just below the first large quantity (at least 10 times those few). Resale estimates use the same rule. At the auction house, the selling list shows the lowest, median, highest and suggested price of every item in your bags. The median counts units, not auctions. A "+" on the median or the highest means the game has not sent all the auctions, so the real one may be higher. An item stays on the buying list only if selling right away, at the price the remaining auctions allow, still makes a profit after the 5% cut with the gold you have. The addon doesn't count on cheaper auctions running out. The card also shows the lowest price that avoids a loss and, for stackable goods, the deposit, which the game returns when the item sells. Once the game confirms a purchase, the units you bought leave the list right away, and the addon checks that item again. Items that a game vendor (NPC) of your faction also sells are hidden, because buyers may get them there. The checkbox **Mostrar itens vendidos por NPCs** (off by default; Y on the controller) shows them, with a small NPC tag on the icon. The list of vendors comes from [Questie](https://github.com/Questie/Questie), if installed; it has no prices or stock. Without Questie, the addon only knows the shops you have opened.
 
@@ -110,6 +113,24 @@ There are two ways to get an item:
 
 The first press of A checks the price again without spending anything. The second press buys or bids. If the price went up, the purchase is cancelled.
 
+## Buying guide
+
+The game only shows asking prices, not sales. To know what people really buy, the addon can read the public [TradeSkillMaster](https://tradeskillmaster.com) data for WoW Forever. Addons can't access the internet, so a small program on your computer downloads it:
+
+- **Mac:** double-click `Atualizar guia.command`.
+- **Linux, or any system with Python 3:** `python3 atualizar_guia.py "/path/to/_forever_"`. See [Linux](#linux). Add `--regiao eu` for Europe; the default is the US.
+
+It creates a separate addon folder, `Payday_Dados`, next to `Payday`. Restart the game the first time. After later updates, `/reload` is enough. The data changes once a day, and the program skips the download when nothing is new.
+
+With the data:
+
+- **Oportunidades de compra** only suggests reselling items that sell often: at least 5 sales per day and 30% of auctions sold, in the region. The resale price is never above the region's average sale price or market value, whichever is lower. The suggested quantity never exceeds one day of estimated sales; you can still choose more. Items a vendor buys for more, and materials for your profession, still appear as before.
+- **Vale ficar de olho** (worth watching), or `/payday guia`, works anywhere. It lists up to 20 items with at least 20 sales per day in the region, with the highest price that still leaves 25% after the auction cut. Each one fits in a quarter of your gold. Items already below that price come first, and gear ranks below materials. To buy, use the opportunities tab.
+
+Limits: these are averages for the whole region, not for your realm, and nothing guarantees a sale. For gear with random bonuses, the average mixes all versions, so those stay marked as weak evidence. Without the data, both tabs say so, and opportunities fall back to your own scans. After 3 days, the addon warns that the data is old.
+
+Pricing data from [TradeSkillMaster](https://tradeskillmaster.com). This project is not affiliated with or endorsed by TradeSkillMaster. Their [terms](https://tradeskillmaster.com/public-data) don't allow republishing the data in bulk, so it is not in this repository. Don't share your `Payday_Dados` folder.
+
 ## Listed items
 
 Open the **Anunciados** tab or run `/payday anunciados`. At the auction house, the addon reads your auctions and compares each one with the other listings right away. For each auction, a card shows your price, the lowest price from others, the typical price (half of what others have listed costs that or less), how many units are cheaper than yours, the time left and a rating:
@@ -129,7 +150,7 @@ To cancel, press A, read what you lose, and press A again. The addon never cance
 
 ## What you paid
 
-The addon remembers your last purchase of each item: right away in the **Oportunidades de compra** tab, and from the purchase invoices in your mailbox for anything else, including bids you won. Open the mailbox before collecting those. The cards in **Vender** and **Anunciados** then show what you paid and your profit or loss per unit after the auction cut, and you get a warning before listing at a loss. Purchases made before version 0.9.0 are only known if their mail is still there.
+The addon remembers what you paid for each item and uses the average of the units you haven't sold yet, taking the oldest ones out first when a sale invoice shows up in your mailbox. Units you later use, vendor or destroy still count in that average. It records purchases right away in the **Oportunidades de compra** tab, and from the purchase invoices in your mailbox for anything else, including bids you won. Open the mailbox before collecting those. The cards in **Vender** and **Anunciados** then show what you paid and your profit or loss per unit after the auction cut, and you get a warning before listing at a loss. Purchases made before version 0.9.31 only include the last one of each item. Items you looted or crafted have no purchase price and are compared with the vendor only.
 
 The **Início** tab adds everything up. Purchases made in Payday count right away, others when you open the mailbox, and each one counts once. Sales count when you open the mailbox, after the auction cut. Items you bought and haven't sold yet count as spent, and lost deposits aren't included. Purchases made before version 0.9.30 only include the last one of each item.
 
@@ -184,6 +205,7 @@ All of them work in macros. The main actions can also be bound to keys in the ga
 | `/payday travar` | Lock or unlock the last item alerted or selected |
 | `/payday achados` | Switch between selling and finds, at the auction house |
 | `/payday oportunidades` | Switch between selling and buying opportunities, at the auction house |
+| `/payday guia` | Show or leave the watch list |
 | `/payday anunciados` | Show or leave your listed items |
 | `/payday vendidos` | Show or leave the market statistics |
 | `/payday vender` | Show or leave the selling list |
@@ -208,10 +230,55 @@ On a Mac with the default game location, `./instalar.sh` does the copy for you.
 
 Prices are saved in `_forever_/WTF/Account/<account>/SavedVariables/Payday.lua`. The game writes that file only when you log out or run `/reload`.
 
+### Linux
+
+This covers handhelds such as the ROG Ally on Bazzite. The game runs inside a Wine or Proton folder, and the location depends on the launcher. To find it:
+
+```bash
+find ~ /run/media /var/mnt -type d -name _forever_ 2>/dev/null
+```
+
+Save the result, quotes included, so the next commands can use it:
+
+```bash
+export PAYDAY_WOW="/path/to/World of Warcraft/_forever_"
+```
+
+Download the repository, then install the addon and the buying guide data with the game closed:
+
+```bash
+git clone https://github.com/PedroAlvesM/payday-wow-forever.git ~/payday-wow-forever
+cd ~/payday-wow-forever
+./instalar.sh "$PAYDAY_WOW/Interface/AddOns"
+python3 atualizar_guia.py "$PAYDAY_WOW"
+```
+
+To update later, run `git pull` in that folder and repeat the last two commands.
+
+## Ask Claude about your data (MCP)
+
+`mcp/payday_mcp.py` is an optional local [MCP](https://modelcontextprotocol.io) server. It lets Claude Code, running on the same computer as the game, answer questions such as "what should I sell today?" or "where did I lose money?". It needs Python 3 and nothing else. It only reads the addon's saved file and the buying guide data, never writes to them and never goes online. What Claude reads becomes part of your conversation with it. Answers are in Portuguese.
+
+On a Mac with the default game location:
+
+```bash
+claude mcp add payday --scope user -- python3 "$PWD/mcp/payday_mcp.py"
+```
+
+On Linux, or with the game elsewhere, run this in the repository folder, with `PAYDAY_WOW` set as above:
+
+```bash
+claude mcp add payday --scope user -- python3 "$PWD/mcp/payday_mcp.py" "$PAYDAY_WOW"
+```
+
+Then open a new Claude Code session. The game writes the saved file only on `/reload` or when you log out, so answers show the date of the data. To remove it: `claude mcp remove payday -s user`.
+
 ## Tests
 
 ```bash
 python3 testes/rodar.py
+python3 testes/atualizar.py
+python3 mcp/testar.py
 ```
 
-This needs Docker. The tests run on the Lua interpreter inside the `redis:7-alpine` image, with no network access.
+The first and the last need Docker. The addon tests run on the Lua interpreter inside the `redis:7-alpine` image, with no network access.

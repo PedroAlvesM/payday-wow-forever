@@ -45,8 +45,8 @@ TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tool
     tooltip:AddDoubleLine("Você tem", ("bolsa %s, banco %s"):format(ns.Milhar(tenho), ns.Milhar(noBanco)), 0.9, 0.75, 0.36, 1, 1, 1)
     tooltip:AddLine("Banco visto " .. ns.Idade(visto) .. ".", 0.6, 0.6, 0.6)
   end
-  local pago = ns.Compras.Ultima(id)
-  if pago then tooltip:AddDoubleLine("Última compra", Valor(pago), 0.9, 0.75, 0.36, 1, 1, 1) end
+  local nomePago, pago = ns.Compras.Pago(id)
+  if pago then tooltip:AddDoubleLine(nomePago, Valor(pago), 0.9, 0.75, 0.36, 1, 1, 1) end
   tooltip:AddDoubleLine("Payday", rotulo[1], 0.9, 0.75, 0.36, rotulo[2], rotulo[3], rotulo[4])
   tooltip:AddLine(r.motivo, 0.8, 0.8, 0.8, true)
   if ns.Saque.Travado(id) then tooltip:AddLine("Travado por você.", 0.4, 0.7, 1) end

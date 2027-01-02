@@ -1,6 +1,6 @@
 -- Payday: base comum (dados salvos, eventos, dinheiro, mensagens).
 local ADDON, ns = ...
-ns.VERSAO = "0.9.30"
+ns.VERSAO = "0.9.33"
 
 -- Eventos: ns.Ouvir("EVENTO", funcao)
 local quadro = CreateFrame("Frame")
@@ -33,6 +33,7 @@ ns.Ouvir("ADDON_LOADED", function(nome)
   ns.db.vendedor = ns.db.vendedor or {}
   ns.db.limitado = ns.db.limitado or {} -- preço do que o vendedor tem em quantidade fixa
   ns.db.loja = ns.db.loja or {} -- quanto o vendedor cobra
+  ns.db.nomes = ns.db.nomes or {} -- nome de cada item já visto, para procurar fora do jogo
   ns.char.receitas = ns.char.receitas or {}
   ns.char.treinador = ns.char.treinador or {}
   ns.char.compras = ns.char.compras or {}
@@ -95,6 +96,7 @@ function ns.InfoItem(item)
   if not nome then return nil end
   -- O link recebido traz os bônus daquele item; o que o jogo devolve pode vir sem eles.
   if type(item) == "string" and item:find("|H", 1, true) then link = item end
+  if type(item) == "number" and ns.db then ns.db.nomes[item] = nome end
   return {
     nome = nome, link = link, qualidade = qualidade, nivelMin = nivelMin or 0, pilha = pilha,
     icone = icone, vendedor = vendedor or 0, classe = classe, sub = sub,

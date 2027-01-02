@@ -100,26 +100,27 @@ function A.Unitario(bruto, qtd, meus)
   return bruto
 end
 
-local function Refazer()
+function A.Montar()
   local agora, nivel = time(), UnitLevel("player")
-  A.lista = {}
+  local lista = {}
   for _, x in ipairs(Salvos().itens) do
     local info = ns.InfoItem(x.link or x.itemID) or ns.InfoItem(x.itemID)
     if info then
       local r = A.Avaliar({ preco = x.preco, qtd = x.qtd, outros = x.outros, vendedor = info.vendedor, nivel = nivel, deposito = x.deposito,
         segundos = x.fim and x.fim - agora, dia = ns.Vendas.PorDia(x.itemID), lance = x.lance, vendido = x.vendido })
-      A.lista[#A.lista + 1] = { chave = "anuncio:" .. x.id, itemID = x.itemID, info = info, link = x.link or info.link, total = x.qtd, preco = x.preco, x = x, r = r }
+      lista[#lista + 1] = { chave = "anuncio:" .. x.id, itemID = x.itemID, info = info, link = x.link or info.link, total = x.qtd, preco = x.preco, x = x, r = r }
     end
   end
-  table.sort(A.lista, function(a, b)
+  table.sort(lista, function(a, b)
     local oa, ob = ORDEM[a.r.codigo], ORDEM[b.r.codigo]
     if oa ~= ob then return oa < ob end
     local va, vb = (a.preco or 0) * a.total, (b.preco or 0) * b.total
     if va ~= vb then return va > vb end
     return a.x.id < b.x.id
   end)
+  return lista
 end
-function A.Lista() Refazer() return A.lista end
+function A.Lista() A.lista = A.Montar() return A.lista end
 
 ---------------------------------------------------------------- leitura dos meus anúncios
 local pedido, busca, retirada
